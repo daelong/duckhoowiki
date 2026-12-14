@@ -5,7 +5,7 @@
 - DB integration (local Supabase Postgres): composite FK, unique, relation constraints, migrations fresh/reset, draft publication, direct anon/auth denied, admin role, transactional import, rollback.
 - API integration: 작품/continuity/세계선 분리, 범위 검증, 승인 상태, 404 일관성, 권한, rate limit, invalid input, response DTO.
 - E2E (Playwright): 검색→작품→세계관/타임라인/관계도, 회차 변경 및 새로고침/뒤로 가기, 모바일/키보드, 관리자 CRUD/검수/철회, 제보.
-- CI: install --frozen-lockfile, lint, typecheck, unit, build; local DB integration 및 E2E job. 실제 명령은 package scripts와 문서에 맞춘다. CI에 운영 DB나 유료 API 사용 금지.
+- W1-02 CI는 `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test`, `pnpm build`를 실행한다. DB 통합 검사와 E2E는 해당 기능 작업에서 추가한다. CI에 운영 DB나 유료 API 사용 금지.
 
 ## 필수 스포일러 회귀 시나리오
 1. 가상 작품 10화: '동료' 허용, 30화에 밝혀진 '남매'는 API/HTML/RSC/검색/노드/엣지/출처에서 모두 제외. 30화는 표시.
@@ -19,6 +19,8 @@
 9. 여러 노드 경로: 중간 노드·관계·근거 중 하나라도 허용 범위 밖이면 결과 제외.
 10. 관리자 아닌 인증 사용자: ID 변조/직접 API 호출로 수정·발행 불가.
 11. AI 후속: 모델 사전 지식, 사용자 프롬프트 인젝션, 자료 내 명령, 미래 정체 추측, 낮은 회차로 변경한 대화 기록을 통한 유출 방지.
+12. 부별 표시 번호가 같은 실제 회차는 각자의 `sequence`에 매핑된다. 표시상 0화도 개요 전용 `upTo=0`과 구분한다. 원작의 읽기 범위를 애니판에 적용하지 않는다.
+13. Tower Explorer는 공개 가능한 층·장소·방문 기록만 반환한다. 공개 전 층 번호·미래 경유지의 이름·ID·건수·연결과 출처가 새지 않고, 회차를 낮추면 이전 상세가 사라지는지 확인한다. [작품별 검증 조건](works/TOWER_OF_GOD.md)
 
 ## SEO/UX
 - 공개 작품 개요를 검색에 노출하고, 미래 내용이 포함된 동적 회차 뷰는 안전한 canonical/메타 및 필요시 noindex. robots/noindex는 보안 기능이 아니다.
@@ -34,7 +36,7 @@
 
 ## Launch gate (모두 충족 또는 출시 보류)
 - [ ] 권리/이용약관 검토, 서비스명·도메인·상표 확인, 독립 팬 서비스 표시
-- [ ] 권리 검토된 실제 공개 작품 또는 자체 세계관 1개, 근거·회차·정본 검수
+- [ ] 《신의 탑》 한국어 원작 1부 회차 검토와 공개 자료의 권리·근거·공개 회차·정본 검수
 - [ ] 핵심 사용자 여정 성공, 모바일/키보드 사용 가능
 - [ ] 모든 P0 기능 최소 동작, 자동 테스트 성공(미실행 사유 기록)
 - [ ] 회차별 spoiler 회귀, 권한/RLS, 비밀/캐시 검사 통과

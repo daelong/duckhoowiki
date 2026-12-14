@@ -19,7 +19,7 @@
 | Analytics | PostHog 또는 GA4 중 하나(선택) | 제품 지표; 초기 최소 수집 |
 | AI (후속) | OpenAI API, pgvector, Langfuse | 지식 추출·Q&A·Eval |
 
-버전 번호는 초기 작업에서 공식 문서 및 실제 환경을 검증해 고정한다. 실제 호환 테스트는 아직 하지 않았다.
+W1-02에서 Node.js 26.15.0, pnpm 11.25.0, Next.js 16.5.1, React 19.3.1, TypeScript 6.0.3, Tailwind CSS 4.3.5를 로컬에서 검증했다. 실행 환경은 `.node-version`과 `package.json`, 설치 그래프는 `pnpm-lock.yaml`에서 관리한다.
 
 ## 데이터 흐름
 ```mermaid
@@ -41,6 +41,10 @@ flowchart TD
 - 승인된 데이터만 제공. Scope = work_id + continuity_id + up_to_sequence + optional worldline + canon filter. scope 누락·유효하지 않은 정보는 fail-closed.
 - 미래 정보를 전체 조회한 뒤 브라우저에서 숨기지 않는다. 가능한 한 DB 쿼리 단계 필터링 후 DTO에서 재검증한다. 다단계 탐색은 모든 노드/엣지를 검증한다.
 - 회차가 낮아지거나 설정 기준이 바뀌면 UI 캐시, 이전 요청, 로컬 상세 정보도 초기화한다. 개인화 응답은 MVP에서 no-store. 캐시 최적화 시 scope와 콘텐츠 revision을 키에 포함하고 공개 철회 시 무효화한다.
+
+## 작품별 탐색 화면
+
+작품·설정 기준별 서버 화면 설정에 지원하는 보기와 표시 명칭을 등록한다. 《신의 탑》의 Tower Explorer는 공통 작품 상세의 `/world?view=floors` 보기에서 제공하며, 기본 세계관 보기와 같은 범위 정책·공개 DTO를 사용한다. 다른 작품도 등록한 보기만 노출되고, 별도 보기가 없는 작품은 기본 세계관 화면을 사용한다. 층 상세와 인물 방문 경로는 근거가 허용된 장소·사건·관계를 조합한다. [Tower Explorer 설계](works/TOWER_OF_GOD.md)
 
 ## API 계약 (예시)
 모든 작품 지식 조회는 동일한 `resolveScope` 정책을 사용한다. `upTo` 기본은 0, `all`만 명시적 전체 열람. `continuity`는 작품 내 등록된 slug만, `line`은 해당 continuity에 속한 공개 가능한 세계선만 허용한다. `all`도 draft는 제외한다.

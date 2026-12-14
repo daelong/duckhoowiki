@@ -11,23 +11,24 @@
 
 시간의 절대값이 없으면 상대 순서, 범위, 미상으로 기록한다. 회차 표시 `1화`, `시즌 2 EP.1`, `외전`은 정렬에 직접 사용하지 않고 continuity마다 정한 정수 `sequence`로 매핑한다. 0은 공개 소개용 sentinel이며 정규 회차는 1부터다.
 
-## 초기 관계형 모델 (설계 계약, SQL은 W1-03에서 생성)
-모든 ID는 UUID 권장. 공통 created_at/updated_at은 필요에 따라 추가한다. 아래 테이블은 전체 목표이고 W1~W3에 나누어 마이그레이션한다. 실제 필드명은 ADR 기록 후 변경 가능하다.
+## 초기 관계형 모델
+W1-03 [초기 마이그레이션](../supabase/migrations/20261214090000_initial_content.sql)은 작품부터 사건 참여까지 12개 테이블과 UUID 식별자를 생성한다. 나머지 표의 항목은 후속 작업의 설계 계약이다.
 
 | 테이블 | 주요 필드/역할 |
 |---|---|
-| works | id, slug(unique), title, safe_summary, type, publication_status, safe_aliases 또는 별도 검색 테이블 |
+| works | id, slug(unique), title, creator_credit(optional), safe_summary, type, publication_status, safe_aliases 또는 별도 검색 테이블 |
 | continuities | id, work_id, slug, safe_label, publication_status; unique(work_id, slug) |
-| chapters | id, continuity_id, sequence, label, safe_title(optional), source reference; unique(continuity_id, sequence) |
+| chapters | id, continuity_id, sequence, label, part_key(optional), part_episode_no(optional), safe_title(optional), source_id(optional); unique(continuity_id, sequence) |
 | sources | id, continuity_id, kind, locator, url(optional), rights_status, safe_label, reveal_seq, status |
 | entities | id, continuity_id, kind(character/world/organization/location/race/ability/item/rule), safe_name, reveal_seq, source_id, status, canon_status; safe_name 자체도 최초 공개 기준으로 관리 |
-| entity_facts | id, continuity_id, entity_id, kind(alias/description/ability/status/etc), value, worldline_id(nullable=공통), reveal_seq, source_id, canon_status, status, optional valid_story_from/to |
+| entity_facts | id, continuity_id, entity_id, kind(alias/description/ability/status/etc), value(jsonb), worldline_id(nullable=공통), reveal_seq, source_id, canon_status, status, optional valid_story_from/to |
 | relationships | id, continuity_id, from_entity_id, to_entity_id, relation_type, worldline_id(nullable), story_from/to(nullable), reveal_seq, source_id, canon_status, status, note |
 | worldlines | id, continuity_id, slug, safe_label, reveal_seq, source_id, canon_status, status; main 기본 |
 | events | id, continuity_id, worldline_id(nullable=공통), title, summary, story_order(nullable), story_time_label, time_precision(exact/estimated/relative/unknown), reveal_seq, source_id, canon_status, status |
 | worldline_transitions | id, continuity_id, from_line_id, to_line_id, event_id, transition_type(branch/travel/merge/reset), reveal_seq, source_id, status, canon_status |
 | event_links | id, continuity_id, from_event_id, to_event_id, kind(before/causes), reveal_seq, source_id, status, canon_status |
 | event_participants | id, continuity_id, event_id, entity_id, role, reveal_seq, source_id, status, canon_status |
+| event_locations (W3-02 제안) | id, continuity_id, event_id, location_id, role, reveal_seq, source_id, status, canon_status |
 | admin_users | user_id (verified Auth ID), role; server-maintained only |
 | reports | id, target_kind, target_id, sanitized_message, status, created_at; 접수·처리·보존 정책 |
 | content_revisions | id, target_kind, target_id, revision snapshot, actor, action, created_at; private audit, 공개 아님 |
@@ -36,13 +37,18 @@
 
 세계 계층은 entities(kind=world/location/organization 등)와 relationships(`CONTAINS`, `LOCATED_IN`)로 표현한다. 등장인물 관계는 `ALLY_OF`, `ENEMY_OF`, `SIBLING_OF`, `PARENT_OF`, `MENTOR_OF`, `MEMBER_OF`, `USES_ABILITY` 등을 사용한다. 관계의 방향성과 대칭 여부를 enum 규칙으로 정의한다. 한 쌍에 여러 종류의 관계가 있을 수 있다. 대칭 관계 중복은 정렬한 식별자와 기간/근거 기준으로 방지한다.
 
+### 부별 회차와 작품별 공간 구조
+- `part_key`와 `part_episode_no`는 선택적이며 `label`은 공식 표시명이다. 부와 부별 숫자가 확인된 기본 회차의 중복은 설정 기준과 부 안에서 검사한다. 번호가 없는 특별편도 고유한 `sequence`를 가진다. 실제 회차는 항상 양수 `sequence`를 사용하므로 표시상 0화와 소개용 `sequence=0`을 구분할 수 있다. `upTo`와 `reveal_seq`는 같은 설정 기준의 `sequence`로 비교한다.
+- 설정 기준을 등록하면 소개용 `sequence=0` 행을 자동 생성한다. 일반 회차 선택 목록은 `sequence > 0`만 보여준다. 회차의 근거 출처는 같은 설정 기준에 속해야 하며, 출처를 먼저 등록할 수 있도록 회차의 `source_id`는 등록 시 생략할 수 있다.
+- 층은 `location` 개체와 별도 분류·번호 사실로 표현한다. 사건 참여와 공개가 검증된 사건-장소 연결을 함께 조회하면 인물의 방문 기록을 구성할 수 있다. 사건과 장소 연결의 공개 회차는 따로 관리한다. 두 연결 대상은 동일한 설정 기준에 속해야 하며, 조회 시 사건·장소·연결·근거에 공통 정책을 적용한다. [《신의 탑》 모델 적용안](works/TOWER_OF_GOD.md)
+
 ### 관계 변화 및 공개 지식
 `revealed_at`은 사실을 독자가 알 수 있는 회차이지 관계의 발생 시점이 아니다. 30화에 밝혀진 친남매 사실은 태어날 때부터 유효해도 29화 이전에 표시할 수 없다. 동맹 종료 등 과거 사실의 변경도 기존 공개 행을 덮어쓰지 않는다. 종료 정보가 뒤늦게 밝혀졌다면 그 종료 자체를 별도 공개 회차를 가진 사실/후속 레코드로 관리한다(후속 레코드에 `supersedes_id`를 추가하거나 별도 relationship revision 구조를 선택). 이전 회차 조회에서 당시 알려진 상태를 재구성한다. 현재 공개된 사실의 `valid_to`를 미래 정보를 이용해 노출하거나 필터링하지 않는다.
 
 ### 불변식/제약
 - continuity가 다른 개체·사건·source·세계선을 연결하지 않는다. composite unique/FK(continuity_id,id)를 활용해 DB 수준에서 강제한다.
 - status: draft/review/published/archived. canon_status: confirmed/inference/theory/disputed. 기본 공개는 confirmed만; 추론/이론은 명시적 분리 탭을 구현할 때 허용.
-- 공개 facts, 관계, 사건 및 연결은 source_id와 reveal_seq 필수. 공개 시점 불명은 draft 상태로 유지한다. reveal_seq는 0 또는 등록된 chapter sequence만 허용(트리거/FK+sentinel 설계 중 선택). source의 reveal_seq보다 이른 정보는 공개 금지. 모든 의존 엔티티·근거도 해당 시점에 공개 가능해야 한다.
+- 공개 facts, 관계, 사건 및 연결은 `source_id`, `reveal_seq`, `canon_status`가 필수다. 복합 FK는 같은 설정 기준의 0번 행 또는 등록된 회차만 허용한다. 미공개 출처와 해당 사실보다 늦게 공개된 출처는 공개 근거로 사용할 수 없다. 서버 조회는 출처 철회 및 연결 대상의 현재 공개 상태를 다시 검사한다.
 - 설명 하나가 여러 회차 정보를 섞지 않게 원자적 사실 단위로 저장한다. 숨은 정체를 safe_name에 넣지 않는다. 제목·파일명·alt·URL·자료 locator에도 같은 정책. source URL이 미래 내용을 암시하면 후행 회차에서만 표시하거나 중립 locator 사용.
 - 세계선이 없는 작품에는 main. 공통 지식과 worldline-specific 지식을 union하되, 다른 분기의 정보를 섞지 않는다. 같은 분기 부모의 사건 상속은 명시적으로 승인된 공통/조상 정보만; 추후 확장. 시간여행·리셋·전환 그래프에는 순환이 가능하므로 일반 세계선 그래프를 무조건 DAG로 가정하지 않는다. 공간 포함 관계의 순환과 confirmed BEFORE의 모순은 검수한다.
 - 명시적 story_order가 없는 사건은 '순서 불명'으로 분리. 추정 시간은 명확히 표시. 일부 사건의 상대 선후 관계는 event_links를 사용하되 확정 날짜처럼 표시하지 않는다.

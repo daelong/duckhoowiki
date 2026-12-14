@@ -6,18 +6,49 @@
 
 - 권장 레포명: `duckhoowiki`
 - 초기 언어: 한국어
+- 첫 콘텐츠 작품은 [《신의 탑》 (Tower of God)](docs/works/TOWER_OF_GOD.md)이다. 한국어 원작 웹툰 1부 전체를 초기 구축 범위로 삼는다.
 - 목표 일정: 4주 MVP + 4주 AI 확장 (1인 개발, 주당 10~15시간 가정; 데이터 구축은 별도 병행)
 - 초기 스택: Next.js App Router, TypeScript, pnpm, Tailwind CSS, shadcn/ui, Supabase Postgres/Auth, React Flow, ELK.js(필요 시), Zod, Vitest, Playwright, Vercel
 - AI 확장: OpenAI API, pgvector 기반 RAG, 필요 시 GraphRAG/Neo4j, Langfuse
 
 ## 시작하기
-1. 새 Git 저장소에 이 문서 묶음을 복사한다. 기존 README나 지침이 있으면 검토 후 병합한다.
-2. `AGENTS.md`, `docs/ROADMAP.md`, `docs/CODEX_PROMPTS.md`를 읽는다.
-3. `docs/CODEX_PROMPTS.md`의 초기 계획 프롬프트를 Codex에 입력한다. 첫 작업은 W1-01이다.
-4. 주차별이 아닌 세부 작업 ID 단위로 계획·구현·테스트·문서화를 진행한다.
-5. 첫 출시 전 `docs/TESTING_AND_LAUNCH.md`의 출시 게이트를 검토한다.
 
-이 묶음은 설계 문서와 가상 데이터 예시이며 실행 가능한 앱, 실제 DB 마이그레이션, 확정된 도메인 또는 라이선스는 포함하지 않는다. 앱 설치 명령 및 의존성 버전은 W1-02에서 공식 문서와 실제 환경에 맞게 정한다. 본인 레포에 대한 접근 권한 없이 작성한 계획이다.
+Node.js **26.15.0**과 pnpm **11.25.0**을 사용한다. Windows에서는 PowerShell에서 `node --version`과 `pnpm --version`으로 확인한다.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+`http://localhost:3000`에서 기본 홈을 열 수 있다. 기본 화면은 환경 변수 없이 실행된다. `.env.example`에는 후속 Supabase 연결에 필요한 변수 이름을 기록했다. 로컬 비밀 값은 `.env.local`에 둔다.
+
+```sh
+pnpm typecheck
+pnpm test
+pnpm build
+```
+
+### 로컬 Supabase
+
+Docker 호환 런타임을 실행하고 Supabase CLI를 설치한 뒤 저장소 루트에서 실행한다. 초기 마이그레이션은 PostgreSQL 17을 사용하며, 로컬 API는 `127.0.0.1:54321`, DB는 `127.0.0.1:54322`를 사용한다. W1-03은 합성 데이터로 검증하므로 자동 시드를 비활성화했다.
+
+```sh
+supabase start
+supabase test db supabase/tests/database/initial_content.sql
+```
+
+로컬 Supabase를 통해 익명·일반 인증 역할의 REST 권한을 검사하려면 같은 PowerShell 세션에서 로컬 API 키를 전달한다. 테스트는 임시 Auth 사용자와 초안 행을 만든 뒤 정리한다.
+
+```powershell
+supabase status --output env | ForEach-Object {
+    if ($_ -match '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY)=(.*)$') {
+        Set-Item -Path "Env:$($Matches[1])" -Value $Matches[2].Trim('"')
+    }
+}
+node --test supabase/tests/rest-access.mjs
+```
+
+세부 작업 ID와 완료 조건은 [개발 로드맵](docs/ROADMAP.md)을 따른다. 출시 전에는 [테스트·출시 기준](docs/TESTING_AND_LAUNCH.md)을 확인한다.
 
 ## 문서 지도
 | 문서 | 역할 |
@@ -26,13 +57,14 @@
 | docs/PRODUCT.md | 제품 목표, 기능, 페이지, 출시 범위 |
 | docs/ARCHITECTURE.md | 기술스택, 보안, API, 폴더 구조 |
 | docs/DATA_MODEL.md | 작품·설정 기준·세계선·사건·관계·공개 회차 설계 |
+| [docs/works/TOWER_OF_GOD.md](docs/works/TOWER_OF_GOD.md) | 첫 작품의 분류 체계, Tower Explorer 및 1부 콘텐츠 구축 계획 |
 | docs/CONTENT_POLICY.md | 데이터 확보, 편집·검수, 권리 및 스포일러 정책 |
 | docs/ROADMAP.md | W1-01~W8-05 작업 및 완료 조건 |
 | docs/TESTING_AND_LAUNCH.md | 테스트, CI, SEO, 운영, 출시 게이트 |
 | docs/AI_EXPANSION.md | AI 추출, RAG, GraphRAG, Harness, Eval |
 | docs/CODEX_PROMPTS.md | 초기 계획 및 세부 구현 프롬프트 |
 | docs/PROGRESS.md | 현재 진행 상태·의사결정·테스트 기록 |
-| data/examples/demo-world.json | 권리 이슈가 없는 가상 예시 데이터 |
+| data/examples/demo-world.json | 개발 및 스포일러 회귀 검증용 가상 예시 데이터 |
 
 ## 공식 참고 문서
 - Next.js App Router: https://nextjs.org/docs/app
