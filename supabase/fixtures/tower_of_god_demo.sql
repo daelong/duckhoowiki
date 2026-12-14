@@ -40,6 +40,8 @@ from (values
   ('source-10', 'original', 10, '[테스트] 10회차 근거', 'published'),
   ('source-20', 'original', 20, '[테스트] 20회차 분기 근거', 'published'),
   ('source-30', 'original', 30, '[테스트] 30회차 관계 근거', 'published'),
+  ('tower-number-10', 'original', 10, '[테스트] 층 번호 공개 근거', 'published'),
+  ('tower-late-30', 'original', 30, '[테스트] 후행 층·장소 근거', 'published'),
   ('source-archived', 'original', 10, '[테스트] 철회된 근거', 'archived'),
   ('source-anime', 'anime', 0, '[테스트] 애니판 근거', 'published')
 ) as evidence(source, scope, episode, label, status)
@@ -56,6 +58,10 @@ select pg_temp.w104_id(entity), pg_temp.w104_id(scope), kind, label, episode, pg
   status::public.content_status, canon::public.canon_status
 from (values
   ('entry', 'original', 'location', '[테스트] 소개 장소', 0, 'source-0', 'published', 'confirmed'),
+  ('tower-root', 'original', 'world', '[테스트] 탑 구조', 0, 'source-0', 'published', 'confirmed'),
+  ('tower-early', 'original', 'location', '[테스트] 입구 층', 0, 'source-0', 'published', 'confirmed'),
+  ('tower-late', 'original', 'location', '[테스트] 상층 회랑', 30, 'tower-late-30', 'published', 'confirmed'),
+  ('tower-archive', 'original', 'location', '[테스트] 상층 기록실', 30, 'tower-late-30', 'published', 'confirmed'),
   ('a', 'original', 'character', '[테스트] 인물 A', 10, 'source-10', 'published', 'confirmed'),
   ('b', 'original', 'character', '[테스트] 인물 B', 10, 'source-10', 'published', 'confirmed'),
   ('c', 'original', 'character', '[테스트] 30회차 인물 C', 30, 'source-30', 'published', 'confirmed'),
@@ -69,9 +75,23 @@ select pg_temp.w104_id(fact), pg_temp.w104_id('original'), pg_temp.w104_id(entit
   episode, pg_temp.w104_id(source), 'published', canon::public.canon_status
 from (values
   ('intro', 'entry', 'description', '[테스트] 소개 문장', 0, 'source-0', 'confirmed'),
+  ('tower-early-kind', 'tower-early', 'location_kind', 'floor', 0, 'source-0', 'confirmed'),
+  ('tower-late-kind', 'tower-late', 'location_kind', 'floor', 30, 'tower-late-30', 'confirmed'),
+  ('tower-archive-desc', 'tower-archive', 'description', '[테스트] 탐색 경계를 검증하기 위한 가상 기록실입니다.', 30, 'tower-late-30', 'confirmed'),
   ('alias-30', 'a', 'alias', '[테스트] 30회차 별명', 30, 'source-30', 'confirmed'),
   ('theory', 'a', 'description', '[테스트] 미확정 가설', 10, 'source-10', 'theory')
 ) as facts(fact, entity, kind, label, episode, source, canon)
+on conflict (id) do nothing;
+
+insert into public.entity_facts (id, continuity_id, entity_id, kind, value, reveal_seq, source_id, status, canon_status)
+select pg_temp.w104_id(fact), pg_temp.w104_id('original'), pg_temp.w104_id(entity), 'floor_number', to_jsonb(floor_number),
+  episode, pg_temp.w104_id(source), 'published', 'confirmed'
+from (values
+  ('tower-early-number', 'tower-early', 2, 10, 'tower-number-10'),
+  -- A number without a published floor classification must stay out of the response.
+  ('tower-unclassified-number', 'entry', 99, 10, 'source-10'),
+  ('tower-late-number', 'tower-late', 7, 30, 'tower-late-30')
+) as floors(fact, entity, floor_number, episode, source)
 on conflict (id) do nothing;
 
 insert into public.relationships (id, continuity_id, from_entity_id, to_entity_id, relation_type, reveal_seq, source_id, status, canon_status)
@@ -80,6 +100,10 @@ select pg_temp.w104_id(edge), pg_temp.w104_id('original'), pg_temp.w104_id(origi
 from (values
   ('allies', 'a', 'b', 'ALLY_OF', 10, 'source-10'),
   ('siblings', 'a', 'b', 'SIBLING_OF', 30, 'source-30'),
+  ('tower-has-early', 'tower-root', 'tower-early', 'CONTAINS', 0, 'source-0'),
+  ('entry-in-early', 'entry', 'tower-early', 'LOCATED_IN', 0, 'source-0'),
+  ('tower-has-late', 'tower-root', 'tower-late', 'CONTAINS', 30, 'tower-late-30'),
+  ('late-has-archive', 'tower-late', 'tower-archive', 'CONTAINS', 30, 'tower-late-30'),
   ('hidden-end', 'a', 'draft', 'ALLY_OF', 10, 'source-10')
 ) as edges(edge, origin, target, kind, episode, source)
 on conflict (id) do nothing;

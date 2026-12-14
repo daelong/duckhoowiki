@@ -35,9 +35,19 @@ export const sourceView = z.object({
 });
 export const worldlineView = evidence.extend({ slug, safe_label: z.string() });
 export const entityView = evidence.extend({ kind: z.string(), safe_name: z.string() });
-export const factView = evidence.extend({
-  entity_id: z.guid(), kind: z.enum(["alias", "description"]), value: z.string(), worldline_id: worldlineId,
+const entityFact = evidence.extend({
+  entity_id: z.guid(), worldline_id: worldlineId,
 });
+const textFact = entityFact.extend({ kind: z.enum(["alias", "description"]), value: z.string() });
+export const factRow = z.union([
+  textFact,
+  entityFact.extend({ kind: z.enum(["location_kind", "floor_number"]), value: z.unknown() }),
+]);
+export const factView = z.discriminatedUnion("kind", [
+  textFact,
+  entityFact.extend({ kind: z.literal("location_kind"), value: z.string() }),
+  entityFact.extend({ kind: z.literal("floor_number"), value: z.int().positive() }),
+]);
 export const relationshipView = evidence.extend({
   from_entity_id: z.guid(), to_entity_id: z.guid(), relation_type: z.string(), worldline_id: worldlineId,
 });
@@ -56,3 +66,5 @@ export const worldResponse = z.object({
   events: z.array(eventView),
   sources: z.array(sourceView),
 });
+
+export type WorldData = z.output<typeof worldResponse>;

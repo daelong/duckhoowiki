@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { workTypeLabels } from "../../../lib/work-catalog";
+import { supportsTowerExplorer } from "../../../lib/world-structure";
 import { getWorkOverview } from "../../../server/catalog";
 
 const readOverview = cache(getWorkOverview);
@@ -51,6 +52,16 @@ export default async function WorkDetailPage({ params }: DetailProps) {
             <p className="max-w-prose whitespace-pre-line leading-relaxed [overflow-wrap:anywhere]">{work.safe_summary}</p>
           ) : <p className="text-muted">공개된 작품 소개가 없습니다.</p>}
           <p className="mt-5 text-sm leading-relaxed text-muted">스포일러 없는 개요입니다.</p>
+          <nav aria-label="세계관 탐색" className="mt-5 flex flex-wrap gap-2.5">
+            <Link href={`/works/${work.slug}/world`} prefetch={false} className="inline-flex min-h-11 items-center rounded-lg border border-rule px-4 text-sm font-semibold text-accent hover:bg-canvas">
+              세계관 구조
+            </Link>
+            {supportsTowerExplorer(work.slug, "original") && (
+              <Link href={`/works/${work.slug}/world?view=floors`} prefetch={false} className="inline-flex min-h-11 items-center rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-[#44337b]">
+                Tower Explorer
+              </Link>
+            )}
+          </nav>
         </section>
       </article>
     </main>

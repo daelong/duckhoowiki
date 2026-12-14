@@ -2,7 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 import {
-  entityView, eventView, factView, relationshipView, sourceView, worldlineView, worldResponse,
+  entityView, eventView, factRow, factView, relationshipView, sourceView, worldlineView, worldResponse,
   type WorldQuery,
 } from "@/lib/world-contract";
 import { getPublishedWork } from "./catalog";
@@ -53,8 +53,9 @@ export async function getWorld(query: WorldQuery) {
     : { worldline_id: "is.null" };
   const [entities, facts, relationships, events] = await Promise.all([
     readRows("entities", entityView, { ...confirmed, select: `${evidenceFields},kind,safe_name` }),
-    readRows("entity_facts", factView, {
-      ...confirmed, ...lineFilter, select: `${evidenceFields},entity_id,kind,value,worldline_id`, kind: "in.(alias,description)",
+    readRows("entity_facts", factRow, {
+      ...confirmed, ...lineFilter, select: `${evidenceFields},entity_id,kind,value,worldline_id`,
+      kind: "in.(alias,description,location_kind,floor_number)",
     }),
     readRows("relationships", relationshipView, {
       ...confirmed, ...lineFilter, select: `${evidenceFields},from_entity_id,to_entity_id,relation_type,worldline_id`,
@@ -65,10 +66,22 @@ export async function getWorld(query: WorldQuery) {
   ]);
 
   const visibleEntities = entities.filter(hasEvidence);
-  const entityIds = new Set(visibleEntities.map(({ id }) => id));
-  const visibleFacts = facts.filter((row) => entityIds.has(row.entity_id) && hasEvidence(row));
+  const entityKinds = new Map(visibleEntities.map(({ id, kind }) => [id, kind]));
+  const scopedFacts = facts.flatMap((row) => {
+    const entityKind = entityKinds.get(row.entity_id);
+    if (!entityKind || !hasEvidence(row)) return [];
+    if (row.kind === "alias" || row.kind === "description") return [row];
+    if (entityKind !== "location") return [];
+    const checked = factView.safeParse(row);
+    return checked.success ? [checked.data] : [];
+  });
+  // The ordered facts leave the latest visible classification for each location.
+  const locationKinds = new Map(scopedFacts.flatMap((row) =>
+    row.kind === "location_kind" ? [[row.entity_id, row.value] as const] : [],
+  ));
+  const visibleFacts = scopedFacts.filter((row) => row.kind !== "floor_number" || locationKinds.get(row.entity_id) === "floor");
   const visibleRelationships = relationships.filter((row) =>
-    entityIds.has(row.from_entity_id) && entityIds.has(row.to_entity_id) && hasEvidence(row),
+    entityKinds.has(row.from_entity_id) && entityKinds.has(row.to_entity_id) && hasEvidence(row),
   );
   const visibleEvents = events.filter(hasEvidence);
   const sourceIds = new Set(

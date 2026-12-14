@@ -44,7 +44,9 @@ supabase test db supabase/tests/database/initial_content.sql
 
 `supabase status --output env`의 로컬 `API_URL`과 `SERVICE_ROLE_KEY`를 `.env.local`의 `NEXT_PUBLIC_SUPABASE_URL`과 `SUPABASE_SECRET_KEY`에 설정한다. 앱을 `pnpm dev`로 실행한 상태에서 `pnpm test:spoilers`로 `/api/works/tower-of-god/world`의 공개 범위를 검증한다. 기본값은 0회차이고 `?upTo=10`과 `?upTo=30`으로 범위를 지정할 수 있다.
 
-로컬 시드와 앱 연결을 준비한 뒤 작품 검색·상세를 브라우저에서 검증한다. Playwright가 별도의 로컬 검증 서버를 시작한다.
+작품 상세에서 [Tower Explorer](http://localhost:3000/works/tower-of-god/world?view=floors)를 열 수 있다. 테스트 데이터의 입구 층은 0회차에 층 번호 미상으로 표시되고, 10회차에 층 번호가 공개된다. 30회차에는 상층과 하위 장소가 추가된다. 기존 로컬 DB에도 `pnpm db:seed:local`을 다시 실행해 층·장소 데이터를 추가할 수 있다.
+
+로컬 시드와 앱 연결을 준비한 뒤 작품 검색·상세와 Tower Explorer를 브라우저에서 검증한다. Playwright가 별도의 로컬 검증 서버를 시작한다.
 
 ```sh
 pnpm exec playwright install chromium
