@@ -1,0 +1,108 @@
+-- Local-only synthetic facts for release-scope tests. These are not Tower of God canon.
+create function pg_temp.w104_id(label text) returns uuid language sql immutable
+return md5('duckhoowiki-w104-tower-of-god:' || label)::uuid;
+
+do $$
+begin
+  perform pg_advisory_xact_lock(hashtext('duckhoowiki-w104-tower-of-god'));
+  if exists (
+    select from public.works
+    where (slug = 'tower-of-god' or id = pg_temp.w104_id('work'))
+      and (id <> pg_temp.w104_id('work') or slug <> 'tower-of-god' or safe_summary not like '[로컬 테스트]%')
+  ) then
+    raise exception 'Existing Tower of God data is not the W1-04 local fixture';
+  end if;
+end;
+$$;
+
+insert into public.works (id, slug, title, creator_credit, safe_summary, safe_aliases, type, publication_status)
+values (pg_temp.w104_id('work'), 'tower-of-god', '신의 탑', 'SIU',
+  '[로컬 테스트] 회차별 공개 범위 검증을 위한 가상 설정입니다.', array['Tower of God'], 'webtoon', 'published')
+on conflict (id) do nothing;
+
+insert into public.continuities (id, work_id, slug, safe_label, publication_status) values
+  (pg_temp.w104_id('original'), pg_temp.w104_id('work'), 'original', '[테스트] 원작 기준', 'published'),
+  (pg_temp.w104_id('anime'), pg_temp.w104_id('work'), 'anime', '[테스트] 애니판 기준', 'published')
+on conflict (id) do nothing;
+
+insert into public.chapters (id, continuity_id, sequence, label, part_key, part_episode_no)
+select pg_temp.w104_id(scope || '-chapter-' || episode), pg_temp.w104_id(scope), episode,
+  format('[테스트] %s %s화', part_label, episode), part_key, episode
+from (values ('original', '1부', 'part-1', 30), ('anime', '1기', 'season-1', 10)) as parts(scope, part_label, part_key, last_episode)
+cross join lateral generate_series(1, last_episode) as episodes(episode)
+on conflict (id) do nothing;
+
+insert into public.sources (id, continuity_id, kind, locator, rights_status, safe_label, reveal_seq, status)
+select pg_temp.w104_id(source), pg_temp.w104_id(scope), 'local_fixture', format('합성 공개 순서 %s', episode),
+  'original_demo', label, episode, status::public.content_status
+from (values
+  ('source-0', 'original', 0, '[테스트] 소개 근거', 'published'),
+  ('source-10', 'original', 10, '[테스트] 10회차 근거', 'published'),
+  ('source-20', 'original', 20, '[테스트] 20회차 분기 근거', 'published'),
+  ('source-30', 'original', 30, '[테스트] 30회차 관계 근거', 'published'),
+  ('source-archived', 'original', 10, '[테스트] 철회된 근거', 'archived'),
+  ('source-anime', 'anime', 0, '[테스트] 애니판 근거', 'published')
+) as evidence(source, scope, episode, label, status)
+on conflict (id) do nothing;
+
+insert into public.worldlines (id, continuity_id, slug, safe_label, reveal_seq, source_id, status, canon_status) values
+  (pg_temp.w104_id('main'), pg_temp.w104_id('original'), 'main', '[테스트] 기본 세계선', 0, pg_temp.w104_id('source-0'), 'published', 'confirmed'),
+  (pg_temp.w104_id('branch'), pg_temp.w104_id('original'), 'branch', '[테스트] 20회차 분기', 20, pg_temp.w104_id('source-20'), 'published', 'confirmed'),
+  (pg_temp.w104_id('anime-main'), pg_temp.w104_id('anime'), 'main', '[테스트] 애니판 세계선', 0, pg_temp.w104_id('source-anime'), 'published', 'confirmed')
+on conflict (id) do nothing;
+
+insert into public.entities (id, continuity_id, kind, safe_name, reveal_seq, source_id, status, canon_status)
+select pg_temp.w104_id(entity), pg_temp.w104_id(scope), kind, label, episode, pg_temp.w104_id(source),
+  status::public.content_status, canon::public.canon_status
+from (values
+  ('entry', 'original', 'location', '[테스트] 소개 장소', 0, 'source-0', 'published', 'confirmed'),
+  ('a', 'original', 'character', '[테스트] 인물 A', 10, 'source-10', 'published', 'confirmed'),
+  ('b', 'original', 'character', '[테스트] 인물 B', 10, 'source-10', 'published', 'confirmed'),
+  ('c', 'original', 'character', '[테스트] 30회차 인물 C', 30, 'source-30', 'published', 'confirmed'),
+  ('draft', 'original', 'character', '[테스트] 비공개 초안 인물', 10, 'source-10', 'draft', 'confirmed'),
+  ('anime-entry', 'anime', 'location', '[테스트] 애니판 전용 장소', 0, 'source-anime', 'published', 'confirmed')
+) as entries(entity, scope, kind, label, episode, source, status, canon)
+on conflict (id) do nothing;
+
+insert into public.entity_facts (id, continuity_id, entity_id, kind, value, reveal_seq, source_id, status, canon_status)
+select pg_temp.w104_id(fact), pg_temp.w104_id('original'), pg_temp.w104_id(entity), kind, to_jsonb(label),
+  episode, pg_temp.w104_id(source), 'published', canon::public.canon_status
+from (values
+  ('intro', 'entry', 'description', '[테스트] 소개 문장', 0, 'source-0', 'confirmed'),
+  ('alias-30', 'a', 'alias', '[테스트] 30회차 별명', 30, 'source-30', 'confirmed'),
+  ('theory', 'a', 'description', '[테스트] 미확정 가설', 10, 'source-10', 'theory')
+) as facts(fact, entity, kind, label, episode, source, canon)
+on conflict (id) do nothing;
+
+insert into public.relationships (id, continuity_id, from_entity_id, to_entity_id, relation_type, reveal_seq, source_id, status, canon_status)
+select pg_temp.w104_id(edge), pg_temp.w104_id('original'), pg_temp.w104_id(origin), pg_temp.w104_id(target), kind,
+  episode, pg_temp.w104_id(source), 'published', 'confirmed'
+from (values
+  ('allies', 'a', 'b', 'ALLY_OF', 10, 'source-10'),
+  ('siblings', 'a', 'b', 'SIBLING_OF', 30, 'source-30'),
+  ('hidden-end', 'a', 'draft', 'ALLY_OF', 10, 'source-10')
+) as edges(edge, origin, target, kind, episode, source)
+on conflict (id) do nothing;
+
+insert into public.events (id, continuity_id, worldline_id, title, story_order, time_precision, reveal_seq, source_id, status, canon_status)
+select pg_temp.w104_id(event), pg_temp.w104_id('original'), pg_temp.w104_id(line), title, story_order,
+  'relative', episode, pg_temp.w104_id(source), 'published', 'confirmed'
+from (values
+  ('event-10', null, '[테스트] 10회차 사건', 10, 10, 'source-10'),
+  ('event-30', null, '[테스트] 30회차에 밝혀지는 과거 사건', -5, 30, 'source-30'),
+  ('event-branch', 'branch', '[테스트] 분기 전용 사건', 20, 20, 'source-20')
+) as occurrences(event, line, title, story_order, episode, source)
+on conflict (id) do nothing;
+
+-- Build a formerly published record and withdraw its evidence to test read-time filtering.
+do $$
+begin
+  if not exists (select from public.entities where id = pg_temp.w104_id('withdrawn-entity')) then
+    update public.sources set status = 'published' where id = pg_temp.w104_id('source-archived');
+    insert into public.entities (id, continuity_id, kind, safe_name, reveal_seq, source_id, status, canon_status)
+    values (pg_temp.w104_id('withdrawn-entity'), pg_temp.w104_id('original'), 'character',
+      '[테스트] 근거 철회 인물', 10, pg_temp.w104_id('source-archived'), 'published', 'confirmed');
+    update public.sources set status = 'archived' where id = pg_temp.w104_id('source-archived');
+  end if;
+end;
+$$;

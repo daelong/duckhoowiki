@@ -1,13 +1,30 @@
-import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { renderToReadableStream } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
 import HomePage from "../../src/app/page";
 
+vi.mock("../../src/server/catalog", () => ({
+  listWorks: async () => ({
+    works: [{
+      slug: "tower-of-god",
+      title: "신의 탑",
+      creator_credit: "SIU",
+      safe_summary: "",
+      safe_aliases: ["Tower of God"],
+      type: "webtoon",
+    }],
+    nextCursor: null,
+  }),
+}));
+
 describe("기본 홈 화면", () => {
-  it("서비스 이름과 첫 작품의 준비 상태를 보여 준다", () => {
-    const html = renderToStaticMarkup(<HomePage />);
+  it("작품 검색 폼과 공개 작품 상세 링크를 보여 준다", async () => {
+    const stream = await renderToReadableStream(<HomePage />);
+    await stream.allReady;
+    const html = await new Response(stream).text();
 
     expect(html).toMatch(/<h1[^>]*>덕후위키<\/h1>/);
-    expect(html).toContain("신의 탑");
-    expect(html).toContain("한국어 원작 웹툰 1부를 준비하고 있습니다.");
+    expect(html).toContain('action="/search"');
+    expect(html).toContain('href="/works/tower-of-god"');
+    expect(html).toContain("Tower of God");
   });
 });

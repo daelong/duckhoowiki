@@ -1,0 +1,91 @@
+import "server-only";
+
+import { z } from "zod";
+import {
+  entityView, eventView, factView, relationshipView, sourceView, worldlineView, worldResponse,
+  type WorldQuery,
+} from "@/lib/world-contract";
+import { getPublishedWork } from "./catalog";
+import { readRows } from "./postgrest";
+
+const idRow = z.object({ id: z.guid() });
+const chapterRow = z.object({ sequence: z.int() });
+const evidenceFields = "id,reveal_seq,source_id";
+
+export async function getWorld(query: WorldQuery) {
+  const work = await getPublishedWork(query.work);
+  if (!work) return { kind: "missing" } as const;
+
+  const [continuity] = await readRows("continuities", idRow, {
+    select: "id", work_id: `eq.${work.id}`, slug: `eq.${query.continuity}`, publication_status: "eq.published",
+  });
+  if (!continuity) return { kind: "missing" } as const;
+
+  const continuityFilter = { continuity_id: `eq.${continuity.id}` };
+  if (typeof query.upTo === "number" && query.upTo > 0) {
+    const [chapter] = await readRows("chapters", chapterRow, {
+      ...continuityFilter, select: "sequence", sequence: `eq.${query.upTo}`,
+    });
+    if (!chapter) return { kind: "invalid" } as const;
+  }
+
+  const published = {
+    ...continuityFilter,
+    status: "eq.published",
+    reveal_seq: query.upTo === "all" ? "not.is.null" : `lte.${query.upTo}`,
+    order: "reveal_seq.asc,id.asc",
+  };
+  const confirmed = { ...published, canon_status: "eq.confirmed" };
+  const [sources, worldlines] = await Promise.all([
+    readRows("sources", sourceView, { ...published, select: "id,reveal_seq,safe_label,locator,url" }),
+    readRows("worldlines", worldlineView, { ...confirmed, select: `${evidenceFields},slug,safe_label` }),
+  ]);
+
+  const sourceSequences = new Map(sources.map(({ id, reveal_seq }) => [id, reveal_seq]));
+  const hasEvidence = (row: { source_id: string; reveal_seq: number }) =>
+    (sourceSequences.get(row.source_id) ?? Infinity) <= row.reveal_seq;
+  const visibleLines = worldlines.filter(hasEvidence);
+  const currentLine = visibleLines.find((line) => line.slug === (query.line ?? "main"));
+  if (query.line && !currentLine) return { kind: "missing" } as const;
+
+  const lineFilter: Record<string, string> = currentLine
+    ? { or: `(worldline_id.is.null,worldline_id.eq.${currentLine.id})` }
+    : { worldline_id: "is.null" };
+  const [entities, facts, relationships, events] = await Promise.all([
+    readRows("entities", entityView, { ...confirmed, select: `${evidenceFields},kind,safe_name` }),
+    readRows("entity_facts", factView, {
+      ...confirmed, ...lineFilter, select: `${evidenceFields},entity_id,kind,value,worldline_id`, kind: "in.(alias,description)",
+    }),
+    readRows("relationships", relationshipView, {
+      ...confirmed, ...lineFilter, select: `${evidenceFields},from_entity_id,to_entity_id,relation_type,worldline_id`,
+    }),
+    readRows("events", eventView, {
+      ...confirmed, ...lineFilter, select: `${evidenceFields},title,summary,story_order,time_precision,worldline_id`,
+    }),
+  ]);
+
+  const visibleEntities = entities.filter(hasEvidence);
+  const entityIds = new Set(visibleEntities.map(({ id }) => id));
+  const visibleFacts = facts.filter((row) => entityIds.has(row.entity_id) && hasEvidence(row));
+  const visibleRelationships = relationships.filter((row) =>
+    entityIds.has(row.from_entity_id) && entityIds.has(row.to_entity_id) && hasEvidence(row),
+  );
+  const visibleEvents = events.filter(hasEvidence);
+  const sourceIds = new Set(
+    [...visibleLines, ...visibleEntities, ...visibleFacts, ...visibleRelationships, ...visibleEvents].map((row) => row.source_id),
+  );
+
+  return {
+    kind: "ok",
+    data: worldResponse.parse({
+      work,
+      scope: { continuity: query.continuity, upTo: query.upTo, line: currentLine?.slug ?? null },
+      worldlines: visibleLines,
+      entities: visibleEntities,
+      facts: visibleFacts,
+      relationships: visibleRelationships,
+      events: visibleEvents,
+      sources: sources.filter(({ id }) => sourceIds.has(id)),
+    }),
+  } as const;
+}

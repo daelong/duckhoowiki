@@ -2,9 +2,23 @@
 
 @theme {
   --color-canvas: #f6f3fc;
+  --color-surface: #fffdff;
   --color-ink: #251b38;
   --color-muted: #574b67;
   --color-accent: #554195;
   --color-rule: #d9cfea;
   --font-sans: "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
+}
+
+.catalog-container {
+  width: min(100%, 72rem);
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 4vw, 3rem);
+}
+
+@layer base {
+  :where(a, button, input, select):focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 3px;
+  }
 }

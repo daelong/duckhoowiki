@@ -20,7 +20,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-`http://localhost:3000`에서 기본 홈을 열 수 있다. 기본 화면은 환경 변수 없이 실행된다. `.env.example`에는 후속 Supabase 연결에 필요한 변수 이름을 기록했다. 로컬 비밀 값은 `.env.local`에 둔다.
+`http://localhost:3000`에서 홈을 열 수 있다. 작품 목록·검색·상세는 로컬 Supabase에 연결해 조회한다. `.env.example`에 연결에 필요한 변수 이름이 있으며, 로컬 비밀 값은 `.env.local`에 둔다.
 
 ```sh
 pnpm typecheck
@@ -30,11 +30,26 @@ pnpm build
 
 ### 로컬 Supabase
 
-Docker 호환 런타임을 실행하고 Supabase CLI를 설치한 뒤 저장소 루트에서 실행한다. 초기 마이그레이션은 PostgreSQL 17을 사용하며, 로컬 API는 `127.0.0.1:54321`, DB는 `127.0.0.1:54322`를 사용한다. W1-03은 합성 데이터로 검증하므로 자동 시드를 비활성화했다.
+Docker 호환 런타임을 실행하고 Supabase CLI를 설치한 뒤 저장소 루트에서 실행한다. 초기 마이그레이션은 PostgreSQL 17을 사용하며, 로컬 API는 `127.0.0.1:54321`, DB는 `127.0.0.1:54322`를 사용한다. 로컬 합성 데이터는 아래 명령으로 넣는다.
 
 ```sh
 supabase start
+pnpm db:seed:local
 supabase test db supabase/tests/database/initial_content.sql
+```
+
+이미 실행 중인 로컬 DB에 새 마이그레이션을 적용하려면 저장소 루트에서 `supabase migration up`을 실행한다.
+
+[로컬 Studio](http://127.0.0.1:54323/project/default/editor)의 `public.works`, `chapters`, `entities`에서 《신의 탑》 테스트 데이터를 확인할 수 있다. 테스트 인물·사건·관계·출처는 합성 자료다.
+
+`supabase status --output env`의 로컬 `API_URL`과 `SERVICE_ROLE_KEY`를 `.env.local`의 `NEXT_PUBLIC_SUPABASE_URL`과 `SUPABASE_SECRET_KEY`에 설정한다. 앱을 `pnpm dev`로 실행한 상태에서 `pnpm test:spoilers`로 `/api/works/tower-of-god/world`의 공개 범위를 검증한다. 기본값은 0회차이고 `?upTo=10`과 `?upTo=30`으로 범위를 지정할 수 있다.
+
+로컬 시드와 앱 연결을 준비한 뒤 작품 검색·상세를 브라우저에서 검증한다. Playwright가 별도의 로컬 검증 서버를 시작한다.
+
+```sh
+pnpm exec playwright install chromium
+pnpm build
+pnpm test:e2e
 ```
 
 로컬 Supabase를 통해 익명·일반 인증 역할의 REST 권한을 검사하려면 같은 PowerShell 세션에서 로컬 API 키를 전달한다. 테스트는 임시 Auth 사용자와 초안 행을 만든 뒤 정리한다.
@@ -64,7 +79,7 @@ node --test supabase/tests/rest-access.mjs
 | docs/AI_EXPANSION.md | AI 추출, RAG, GraphRAG, Harness, Eval |
 | docs/CODEX_PROMPTS.md | 초기 계획 및 세부 구현 프롬프트 |
 | docs/PROGRESS.md | 현재 진행 상태·의사결정·테스트 기록 |
-| data/examples/demo-world.json | 개발 및 스포일러 회귀 검증용 가상 예시 데이터 |
+| supabase/fixtures/tower_of_god_demo.sql | 《신의 탑》 로컬 합성 데이터와 공개 범위 검증 사례 |
 
 ## 공식 참고 문서
 - Next.js App Router: https://nextjs.org/docs/app

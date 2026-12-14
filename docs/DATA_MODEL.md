@@ -54,6 +54,7 @@ W1-03 [초기 마이그레이션](../supabase/migrations/20261214090000_initial_
 - 명시적 story_order가 없는 사건은 '순서 불명'으로 분리. 추정 시간은 명확히 표시. 일부 사건의 상대 선후 관계는 event_links를 사용하되 확정 날짜처럼 표시하지 않는다.
 - 공개 여부 변경은 트랜잭션과 의존성 검증 후 반영한다. 초기에는 선행 데이터와 연결 행을 한 번에 공개/철회할 수 있도록 서버 서비스가 검증한다.
 - 검색/필터 인덱스 예: continuity_id + status + reveal_seq, events continuity_id/worldline_id/story_order, relationships continuity_id/from_entity_id, to_entity_id; 실제 실행 계획으로 조정. 한국어 작품 제목/별칭은 초기 부분 일치, 필요 시 pg_trgm 검토.
+- 작품 카탈로그는 `search_works`로 공개 작품의 제목·안전한 별칭을 부분 검색한다. 작품 유형 필터와 슬러그 커서를 지원한다. 실행 권한은 `service_role`에만 부여한다. [작품 검색 마이그레이션](../supabase/migrations/20261214093000_work_catalog.sql)
 
 ## API DTO와 스포일러 scope
 입력: work slug, continuity slug, upTo (정수 또는 명시적 all), line(선택). 미설정은 0. DB 쿼리에서 status=published, canon_status=confirmed, reveal_seq<=scope, work/continuity/line 및 source 공개 여부를 확인한다. 관계는 양 끝 entity와 관련 근거가 허용되어야 한다. 캐릭터 이름/별명·소속/시간·소스 제목도 허용된 facts로 조립한다. 원본 행 전체, 미래 건수, 숨김 노드의 ID를 응답에 넣지 않는다.
@@ -61,4 +62,4 @@ W1-03 [초기 마이그레이션](../supabase/migrations/20261214090000_initial_
 스포일러는 독자 경험상의 정책이며 사용자가 명시적으로 `all`을 고를 수 있다. 비공개 초안과 관리자 기능은 실제 접근 통제 대상으로 분리한다.
 
 ## 예시 시드
-`data/examples/demo-world.json`의 가상 작품 '잊혀진 왕국'은 3화 동료, 30화 친남매, 15화 세계선 분기를 테스트한다. 데이터는 설계 예시이며 현재 SQL seed나 실제 DB에 적용된 것은 아니다. Codex가 W1-04에서 검증된 JSON importer/SQL seed로 변환한다.
+[《신의 탑》 로컬 합성 시드](../supabase/fixtures/tower_of_god_demo.sql)는 0회차 개요, 10회차 동료 관계, 20회차 분기, 30회차 별명·관계·과거 사건을 검증한다. 작품 메타데이터 외 인물·회차·관계는 테스트용으로 표시한다. `pnpm db:seed:local`은 로컬 Docker DB에만 적용하며 실제 작품 데이터와 충돌하면 중단한다.
