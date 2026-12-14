@@ -1,0 +1,533 @@
+{
+  "fixture_version": 1,
+  "description": "직접 작성한 가상 테스트 데이터. 문자열 ID는 import 과정에서 실제 PK에 매핑. 실제 상업 작품 데이터가 아님.",
+  "work": {
+    "id": "forgotten-kingdom",
+    "slug": "forgotten-kingdom",
+    "title": "잊혀진 왕국",
+    "type": "webtoon",
+    "safe_summary": "기사와 동료들이 왕국의 비밀을 탐색하는 가상 판타지 작품.",
+    "publication_status": "published"
+  },
+  "continuities": [
+    {
+      "id": "original",
+      "slug": "original",
+      "safe_label": "원작",
+      "publication_status": "published"
+    }
+  ],
+  "chapters": [
+    {
+      "sequence": 1,
+      "label": "1화"
+    },
+    {
+      "sequence": 2,
+      "label": "2화"
+    },
+    {
+      "sequence": 3,
+      "label": "3화"
+    },
+    {
+      "sequence": 4,
+      "label": "4화"
+    },
+    {
+      "sequence": 5,
+      "label": "5화"
+    },
+    {
+      "sequence": 6,
+      "label": "6화"
+    },
+    {
+      "sequence": 7,
+      "label": "7화"
+    },
+    {
+      "sequence": 8,
+      "label": "8화"
+    },
+    {
+      "sequence": 9,
+      "label": "9화"
+    },
+    {
+      "sequence": 10,
+      "label": "10화"
+    },
+    {
+      "sequence": 11,
+      "label": "11화"
+    },
+    {
+      "sequence": 12,
+      "label": "12화"
+    },
+    {
+      "sequence": 13,
+      "label": "13화"
+    },
+    {
+      "sequence": 14,
+      "label": "14화"
+    },
+    {
+      "sequence": 15,
+      "label": "15화"
+    },
+    {
+      "sequence": 16,
+      "label": "16화"
+    },
+    {
+      "sequence": 17,
+      "label": "17화"
+    },
+    {
+      "sequence": 18,
+      "label": "18화"
+    },
+    {
+      "sequence": 19,
+      "label": "19화"
+    },
+    {
+      "sequence": 20,
+      "label": "20화"
+    },
+    {
+      "sequence": 21,
+      "label": "21화"
+    },
+    {
+      "sequence": 22,
+      "label": "22화"
+    },
+    {
+      "sequence": 23,
+      "label": "23화"
+    },
+    {
+      "sequence": 24,
+      "label": "24화"
+    },
+    {
+      "sequence": 25,
+      "label": "25화"
+    },
+    {
+      "sequence": 26,
+      "label": "26화"
+    },
+    {
+      "sequence": 27,
+      "label": "27화"
+    },
+    {
+      "sequence": 28,
+      "label": "28화"
+    },
+    {
+      "sequence": 29,
+      "label": "29화"
+    },
+    {
+      "sequence": 30,
+      "label": "30화"
+    }
+  ],
+  "sources": [
+    {
+      "id": "s0",
+      "continuity_id": "original",
+      "kind": "original_demo_note",
+      "locator": "작품 소개",
+      "safe_label": "가상 작품 소개",
+      "rights_status": "original_demo",
+      "reveal_seq": 0,
+      "status": "published"
+    },
+    {
+      "id": "s1",
+      "continuity_id": "original",
+      "kind": "original_demo_note",
+      "locator": "1화",
+      "safe_label": "가상 작품 1화 메모",
+      "rights_status": "original_demo",
+      "reveal_seq": 1,
+      "status": "published"
+    },
+    {
+      "id": "s3",
+      "continuity_id": "original",
+      "kind": "original_demo_note",
+      "locator": "3화",
+      "safe_label": "가상 작품 3화 메모",
+      "rights_status": "original_demo",
+      "reveal_seq": 3,
+      "status": "published"
+    },
+    {
+      "id": "s10",
+      "continuity_id": "original",
+      "kind": "original_demo_note",
+      "locator": "10화",
+      "safe_label": "가상 작품 10화 메모",
+      "rights_status": "original_demo",
+      "reveal_seq": 10,
+      "status": "published"
+    },
+    {
+      "id": "s15",
+      "continuity_id": "original",
+      "kind": "original_demo_note",
+      "locator": "15화",
+      "safe_label": "가상 작품 15화 메모",
+      "rights_status": "original_demo",
+      "reveal_seq": 15,
+      "status": "published"
+    },
+    {
+      "id": "s20",
+      "continuity_id": "original",
+      "kind": "original_demo_note",
+      "locator": "20화",
+      "safe_label": "가상 작품 20화 메모",
+      "rights_status": "original_demo",
+      "reveal_seq": 20,
+      "status": "published"
+    },
+    {
+      "id": "s30",
+      "continuity_id": "original",
+      "kind": "original_demo_note",
+      "locator": "30화",
+      "safe_label": "가상 작품 30화 메모",
+      "rights_status": "original_demo",
+      "reveal_seq": 30,
+      "status": "published"
+    }
+  ],
+  "entities": [
+    {
+      "id": "world",
+      "reveal_seq": 0,
+      "source_id": "s0",
+      "status": "published",
+      "canon_status": "confirmed",
+      "continuity_id": "original",
+      "kind": "world",
+      "safe_name": "인간계"
+    },
+    {
+      "id": "kingdom",
+      "reveal_seq": 0,
+      "source_id": "s0",
+      "status": "published",
+      "canon_status": "confirmed",
+      "continuity_id": "original",
+      "kind": "location",
+      "safe_name": "왕국"
+    },
+    {
+      "id": "order",
+      "reveal_seq": 1,
+      "source_id": "s1",
+      "status": "published",
+      "canon_status": "confirmed",
+      "continuity_id": "original",
+      "kind": "organization",
+      "safe_name": "기사단"
+    },
+    {
+      "id": "aren",
+      "reveal_seq": 1,
+      "source_id": "s1",
+      "status": "published",
+      "canon_status": "confirmed",
+      "continuity_id": "original",
+      "kind": "character",
+      "safe_name": "아렌"
+    },
+    {
+      "id": "luna",
+      "reveal_seq": 3,
+      "source_id": "s3",
+      "status": "published",
+      "canon_status": "confirmed",
+      "continuity_id": "original",
+      "kind": "character",
+      "safe_name": "루나"
+    },
+    {
+      "id": "leon",
+      "reveal_seq": 10,
+      "source_id": "s10",
+      "status": "published",
+      "canon_status": "confirmed",
+      "continuity_id": "original",
+      "kind": "character",
+      "safe_name": "레온"
+    }
+  ],
+  "entity_facts": [
+    {
+      "id": "aren-profile",
+      "reveal_seq": 1,
+      "source_id": "s1",
+      "status": "published",
+      "canon_status": "confirmed",
+      "continuity_id": "original",
+      "entity_id": "aren",
+      "kind": "description",
+      "value": "왕국 기사단 소속 기사",
+      "worldline_id": null
+    },
+    {
+      "id": "luna-profile",
+      "reveal_seq": 3,
+      "source_id": "s3",
+      "status": "published",
+      "canon_status": "confirmed",
+      "continuity_id": "original",
+      "entity_id": "luna",
+      "kind": "description",
+      "value": "아렌과 함께 여행하는 동료",
+      "worldline_id": null
+    }
+  ],
+  "worldlines": [
+    {
+      "id": "main",
+      "reveal_seq": 0,
+      "source_id": "s0",
+      "status": "published",
+      "canon_status": "confirmed",
+      "continuity_id": "original",
+      "slug": "main",
+      "safe_label": "기본 세계선"
+    },
+    {
+      "id": "branch",
+      "reveal_seq": 15,
+      "source_id": "s15",
+      "status": "published",
+      "canon_status": "confirmed",
+      "continuity_id": "original",
+      "slug": "branch",
+      "safe_label": "갈림의 세계선"
+    }
+  ],
+  "relationships": [
+    {
+      "id": "r-world-kingdom",
+      "reveal_seq": 0,
+      "source_id": "s0",
+      "status": "published",
+      "canon_status": "confirmed",
+      "continuity_id": "original",
+      "from_entity_id": "world",
+      "to_entity_id": "kingdom",
+      "relation_type": "CONTAINS",
+      "worldline_id": null
+    },
+    {
+      "id": "r-aren-order",
+      "reveal_seq": 1,
+      "source_id": "s1",
+      "status": "published",
+      "canon_status": "confirmed",
+      "continuity_id": "original",
+      "from_entity_id": "aren",
+      "to_entity_id": "order",
+      "relation_type": "MEMBER_OF",
+      "worldline_id": null
+    },
+    {
+      "id": "r-friends",
+      "reveal_seq": 3,
+      "source_id": "s3",
+      "status": "published",
+      "canon_status": "confirmed",
+      "continuity_id": "original",
+      "from_entity_id": "aren",
+      "to_entity_id": "luna",
+      "relation_type": "ALLY_OF",
+      "worldline_id": null,
+      "story_from": 3
+    },
+    {
+      "id": "r-leon",
+      "reveal_seq": 10,
+      "source_id": "s10",
+      "status": "published",
+      "canon_status": "confirmed",
+      "continuity_id": "original",
+      "from_entity_id": "aren",
+      "to_entity_id": "leon",
+      "relation_type": "ALLY_OF",
+      "worldline_id": null,
+      "story_from": 10
+    },
+    {
+      "id": "r-siblings",
+      "reveal_seq": 30,
+      "source_id": "s30",
+      "status": "published",
+      "canon_status": "confirmed",
+      "continuity_id": "original",
+      "from_entity_id": "aren",
+      "to_entity_id": "luna",
+      "relation_type": "SIBLING_OF",
+      "worldline_id": null,
+      "story_from": null,
+      "note": "30화에서 친남매라는 사실이 공개됨"
+    }
+  ],
+  "events": [
+    {
+      "id": "e-ancient",
+      "reveal_seq": 20,
+      "source_id": "s20",
+      "status": "published",
+      "canon_status": "confirmed",
+      "continuity_id": "original",
+      "title": "옛 왕국의 붕괴",
+      "summary": "현재 왕국 이전에 있었던 사건이 뒤늦게 밝혀진다.",
+      "story_order": -100,
+      "story_time_label": "오래 전",
+      "time_precision": "relative",
+      "worldline_id": null
+    },
+    {
+      "id": "e-start",
+      "reveal_seq": 1,
+      "source_id": "s1",
+      "status": "published",
+      "canon_status": "confirmed",
+      "continuity_id": "original",
+      "title": "아렌의 여정 시작",
+      "summary": "기사 아렌이 여정을 시작한다.",
+      "story_order": 1,
+      "story_time_label": "여정 첫날",
+      "time_precision": "relative",
+      "worldline_id": null
+    },
+    {
+      "id": "e-meet",
+      "reveal_seq": 3,
+      "source_id": "s3",
+      "status": "published",
+      "canon_status": "confirmed",
+      "continuity_id": "original",
+      "title": "루나와의 만남",
+      "summary": "아렌과 루나가 동료가 된다.",
+      "story_order": 3,
+      "story_time_label": "여정 초기",
+      "time_precision": "relative",
+      "worldline_id": null
+    },
+    {
+      "id": "e-branch",
+      "reveal_seq": 15,
+      "source_id": "s15",
+      "status": "published",
+      "canon_status": "confirmed",
+      "continuity_id": "original",
+      "title": "세계선 분기",
+      "summary": "하나의 선택으로 다른 역사 분기가 열린다.",
+      "story_order": 15,
+      "story_time_label": "여정 중반",
+      "time_precision": "relative",
+      "worldline_id": null
+    },
+    {
+      "id": "e-side",
+      "reveal_seq": 20,
+      "source_id": "s20",
+      "status": "published",
+      "canon_status": "confirmed",
+      "continuity_id": "original",
+      "title": "다른 세계선의 사건",
+      "summary": "분기된 세계선에서만 발생한 사건.",
+      "story_order": 20,
+      "story_time_label": "분기 이후",
+      "time_precision": "relative",
+      "worldline_id": "branch"
+    },
+    {
+      "id": "e-reveal",
+      "reveal_seq": 30,
+      "source_id": "s30",
+      "status": "published",
+      "canon_status": "confirmed",
+      "continuity_id": "original",
+      "title": "아렌과 루나의 관계 공개",
+      "summary": "두 사람이 친남매라는 사실이 밝혀진다.",
+      "story_order": 30,
+      "story_time_label": "여정 후반",
+      "time_precision": "relative",
+      "worldline_id": null
+    }
+  ],
+  "worldline_transitions": [
+    {
+      "id": "t-branch",
+      "reveal_seq": 15,
+      "source_id": "s15",
+      "status": "published",
+      "canon_status": "confirmed",
+      "continuity_id": "original",
+      "from_line_id": "main",
+      "to_line_id": "branch",
+      "event_id": "e-branch",
+      "transition_type": "branch"
+    }
+  ],
+  "event_links": [
+    {
+      "id": "el-1",
+      "reveal_seq": 15,
+      "source_id": "s15",
+      "status": "published",
+      "canon_status": "confirmed",
+      "continuity_id": "original",
+      "from_event_id": "e-meet",
+      "to_event_id": "e-branch",
+      "kind": "before"
+    }
+  ],
+  "event_participants": [
+    {
+      "id": "p-1",
+      "reveal_seq": 3,
+      "source_id": "s3",
+      "status": "published",
+      "canon_status": "confirmed",
+      "continuity_id": "original",
+      "event_id": "e-meet",
+      "entity_id": "aren",
+      "role": "participant"
+    },
+    {
+      "id": "p-2",
+      "reveal_seq": 3,
+      "source_id": "s3",
+      "status": "published",
+      "canon_status": "confirmed",
+      "continuity_id": "original",
+      "event_id": "e-meet",
+      "entity_id": "luna",
+      "role": "participant"
+    }
+  ],
+  "expected_checks": {
+    "upTo_0": "작품 소개와 기본 세계 구조만.",
+    "upTo_10": "동료 관계 허용, 친남매/분기/옛 왕국 붕괴 미공개.",
+    "upTo_20": "분기 및 옛 왕국 붕괴 공개. branch 사건은 branch 선택 시 허용.",
+    "upTo_30": "친남매 사실 공개. 동료 관계와 양립 가능."
+  }
+}
