@@ -42,6 +42,12 @@ from (values
   ('source-30', 'original', 30, '[테스트] 30회차 관계 근거', 'published'),
   ('tower-number-10', 'original', 10, '[테스트] 층 번호 공개 근거', 'published'),
   ('tower-late-30', 'original', 30, '[테스트] 후행 층·장소 근거', 'published'),
+  ('encycl-profile-10', 'original', 10, '[테스트] 탐사 기록 근거', 'published'),
+  ('encycl-member-10', 'original', 10, '[테스트] 탐사대 소속 근거', 'published'),
+  ('encycl-member-30', 'original', 30, '[테스트] 은빛 집단 소속 근거', 'published'),
+  ('encycl-settings-30', 'original', 30, '[테스트] 관측과 감지 근거', 'published'),
+  ('encycl-hidden-member', 'original', 10, '[테스트] 숨은 소속 근거', 'published'),
+  ('encycl-anime-10', 'anime', 10, '[테스트] 애니판 인물 근거', 'published'),
   ('source-archived', 'original', 10, '[테스트] 철회된 근거', 'archived'),
   ('source-anime', 'anime', 0, '[테스트] 애니판 근거', 'published')
 ) as evidence(source, scope, episode, label, status)
@@ -66,6 +72,13 @@ from (values
   ('b', 'original', 'character', '[테스트] 인물 B', 10, 'source-10', 'published', 'confirmed'),
   ('c', 'original', 'character', '[테스트] 30회차 인물 C', 30, 'source-30', 'published', 'confirmed'),
   ('draft', 'original', 'character', '[테스트] 비공개 초안 인물', 10, 'source-10', 'draft', 'confirmed'),
+  ('encycl-team', 'original', 'organization', '[테스트] 탐사대', 10, 'encycl-profile-10', 'published', 'confirmed'),
+  ('encycl-family', 'original', 'organization', '[테스트] 은빛 집단', 10, 'encycl-profile-10', 'published', 'confirmed'),
+  ('encycl-draft-team', 'original', 'organization', '[테스트] 비공개 초안 조직', 10, 'encycl-profile-10', 'draft', 'confirmed'),
+  ('encycl-shinsu', 'original', 'rule', '[테스트] 신수 기초 규칙', 10, 'encycl-profile-10', 'published', 'confirmed'),
+  ('encycl-ability', 'original', 'ability', '[테스트] 흐름 감지', 30, 'encycl-settings-30', 'published', 'confirmed'),
+  ('encycl-position', 'original', 'rule', '[테스트] 관측 담당', 30, 'encycl-settings-30', 'published', 'confirmed'),
+  ('encycl-anime-a', 'anime', 'character', '[테스트] 인물 A', 10, 'encycl-anime-10', 'published', 'confirmed'),
   ('anime-entry', 'anime', 'location', '[테스트] 애니판 전용 장소', 0, 'source-anime', 'published', 'confirmed')
 ) as entries(entity, scope, kind, label, episode, source, status, canon)
 on conflict (id) do nothing;
@@ -78,9 +91,22 @@ from (values
   ('tower-early-kind', 'tower-early', 'location_kind', 'floor', 0, 'source-0', 'confirmed'),
   ('tower-late-kind', 'tower-late', 'location_kind', 'floor', 30, 'tower-late-30', 'confirmed'),
   ('tower-archive-desc', 'tower-archive', 'description', '[테스트] 탐색 경계를 검증하기 위한 가상 기록실입니다.', 30, 'tower-late-30', 'confirmed'),
+  ('encycl-profile-a', 'a', 'description', '[테스트] 탐사 기록을 맡은 가상 인물입니다.', 10, 'encycl-profile-10', 'confirmed'),
+  ('encycl-alias-a', 'a', 'alias', '[테스트] 길잡이 A', 10, 'encycl-profile-10', 'confirmed'),
   ('alias-30', 'a', 'alias', '[테스트] 30회차 별명', 30, 'source-30', 'confirmed'),
+  ('encycl-kind-team', 'encycl-team', 'organization_kind', 'faction', 10, 'encycl-profile-10', 'confirmed'),
+  ('encycl-kind-family', 'encycl-family', 'organization_kind', 'family', 30, 'encycl-member-30', 'confirmed'),
+  ('encycl-kind-shinsu', 'encycl-shinsu', 'rule_kind', 'shinsu', 10, 'encycl-profile-10', 'confirmed'),
+  ('encycl-desc-shinsu', 'encycl-shinsu', 'description', '[테스트] 흐름을 설명하는 가상 규칙입니다.', 10, 'encycl-profile-10', 'confirmed'),
+  ('encycl-kind-position', 'encycl-position', 'rule_kind', 'position', 30, 'encycl-settings-30', 'confirmed'),
+  ('encycl-position-a', 'a', 'position', '[테스트] 관측 담당', 30, 'encycl-settings-30', 'confirmed'),
   ('theory', 'a', 'description', '[테스트] 미확정 가설', 10, 'source-10', 'theory')
 ) as facts(fact, entity, kind, label, episode, source, canon)
+on conflict (id) do nothing;
+
+insert into public.entity_facts (id, continuity_id, entity_id, kind, value, reveal_seq, source_id, status, canon_status)
+values (pg_temp.w104_id('encycl-anime-alias'), pg_temp.w104_id('anime'), pg_temp.w104_id('encycl-anime-a'),
+  'alias', to_jsonb('[테스트] 애니판 별칭'::text), 10, pg_temp.w104_id('encycl-anime-10'), 'published', 'confirmed')
 on conflict (id) do nothing;
 
 insert into public.entity_facts (id, continuity_id, entity_id, kind, value, reveal_seq, source_id, status, canon_status)
@@ -100,6 +126,10 @@ select pg_temp.w104_id(edge), pg_temp.w104_id('original'), pg_temp.w104_id(origi
 from (values
   ('allies', 'a', 'b', 'ALLY_OF', 10, 'source-10'),
   ('siblings', 'a', 'b', 'SIBLING_OF', 30, 'source-30'),
+  ('encycl-a-in-team', 'a', 'encycl-team', 'MEMBER_OF', 10, 'encycl-member-10'),
+  ('encycl-a-in-family', 'a', 'encycl-family', 'MEMBER_OF', 30, 'encycl-member-30'),
+  ('encycl-a-in-hidden-team', 'a', 'encycl-draft-team', 'MEMBER_OF', 10, 'encycl-hidden-member'),
+  ('encycl-a-uses-ability', 'a', 'encycl-ability', 'USES_ABILITY', 30, 'encycl-settings-30'),
   ('tower-has-early', 'tower-root', 'tower-early', 'CONTAINS', 0, 'source-0'),
   ('entry-in-early', 'entry', 'tower-early', 'LOCATED_IN', 0, 'source-0'),
   ('tower-has-late', 'tower-root', 'tower-late', 'CONTAINS', 30, 'tower-late-30'),

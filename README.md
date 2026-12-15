@@ -46,7 +46,9 @@ supabase test db supabase/tests/database/initial_content.sql
 
 작품 상세에서 [Tower Explorer](http://localhost:3000/works/tower-of-god/world?view=floors)를 열 수 있다. 테스트 데이터의 입구 층은 0회차에 층 번호 미상으로 표시되고, 10회차에 층 번호가 공개된다. 30회차에는 상층과 하위 장소가 추가된다. 기존 로컬 DB에도 `pnpm db:seed:local`을 다시 실행해 층·장소 데이터를 추가할 수 있다.
 
-로컬 시드와 앱 연결을 준비한 뒤 작품 검색·상세와 Tower Explorer를 브라우저에서 검증한다. Playwright가 별도의 로컬 검증 서버를 시작한다.
+작품 상세의 [인물·조직·설정 백과](http://localhost:3000/works/tower-of-god/encyclopedia)에서는 10회차부터 가상 인물의 별칭과 탐사대 소속을 볼 수 있다. 30회차에는 추가 별칭·소속과 포지션이 공개된다. 각 항목에서 공개 회차와 출처를 확인할 수 있다.
+
+로컬 시드와 앱 연결을 준비한 뒤 작품 검색·상세와 세계관 탐색 화면을 브라우저에서 검증한다. Playwright가 별도의 로컬 검증 서버를 시작한다.
 
 ```sh
 pnpm exec playwright install chromium

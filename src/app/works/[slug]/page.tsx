@@ -61,6 +61,9 @@ export default async function WorkDetailPage({ params }: DetailProps) {
                 Tower Explorer
               </Link>
             )}
+            <Link href={`/works/${work.slug}/encyclopedia`} prefetch={false} className="inline-flex min-h-11 items-center rounded-lg border border-rule px-4 text-sm font-semibold text-accent hover:bg-canvas">
+              인물·조직·설정 백과
+            </Link>
           </nav>
         </section>
       </article>

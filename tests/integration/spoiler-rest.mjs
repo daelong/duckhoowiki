@@ -16,9 +16,10 @@ const secretAlias = "[테스트] 30회차 별명";
 const secretEvent = "[테스트] 30회차에 밝혀지는 과거 사건";
 const branchEvent = "[테스트] 분기 전용 사건";
 
-function nonSpatialRelations(data) {
+function characterRelations(data) {
+  const otherRelations = new Set(["CONTAINS", "LOCATED_IN", "MEMBER_OF", "USES_ABILITY"]);
   return data.relationships.map((relation) => relation.relation_type)
-    .filter((type) => type !== "CONTAINS" && type !== "LOCATED_IN");
+    .filter((type) => !otherRelations.has(type));
 }
 
 test("기본과 명시적 0회차는 신의 탑 테스트 개요만 반환한다", async () => {
@@ -30,13 +31,13 @@ test("기본과 명시적 0회차는 신의 탑 테스트 개요만 반환한다
     "[테스트] 소개 장소", "[테스트] 탑 구조", "[테스트] 입구 층",
   ]));
   assert.deepEqual(overview.sources.map((source) => source.reveal_seq), [0]);
-  assert.deepEqual(nonSpatialRelations(overview), []);
+  assert.deepEqual(characterRelations(overview), []);
   assert.deepEqual(overview.events, []);
 });
 
-test("10회차에는 동료 관계만 보이고 30회차 정보는 응답에서 제외된다", async () => {
+test("10회차에는 인물 간 동료 관계가 보이고 30회차 정보는 응답에서 제외된다", async () => {
   const midpoint = await world("?upTo=10");
-  assert.deepEqual(nonSpatialRelations(midpoint), ["ALLY_OF"]);
+  assert.deepEqual(characterRelations(midpoint), ["ALLY_OF"]);
   assert.ok(midpoint.entities.every((entity) => entity.reveal_seq <= 10));
   assert.ok(midpoint.sources.every((source) => source.reveal_seq <= 10));
   assert.doesNotMatch(JSON.stringify(midpoint), /30회차|SIBLING_OF|철회 인물|비공개 초안/);
@@ -48,7 +49,7 @@ test("29회차에는 숨겨진 별명과 과거 사건이 30회차에서 공개�
   assert.ok(!before.events.some((event) => event.title === secretEvent));
 
   const after = await world("?upTo=30");
-  assert.deepEqual(nonSpatialRelations(after), ["ALLY_OF", "SIBLING_OF"]);
+  assert.deepEqual(characterRelations(after), ["ALLY_OF", "SIBLING_OF"]);
   assert.ok(after.facts.some((fact) => fact.value === secretAlias));
   assert.ok(after.events.some((event) => event.title === secretEvent && event.story_order === -5 && event.reveal_seq === 30));
   assert.ok(after.sources.some((source) => source.safe_label === "[테스트] 30회차 관계 근거"));
@@ -91,11 +92,66 @@ test("층의 존재·번호·연결·근거는 각각 공개된 회차부터 반
   ));
 });
 
+test("백과의 별칭·소속·분류와 각 출처는 정해진 공개 순서에만 응답한다", async () => {
+  const [overview, beforeEarly, early, beforeLate, late] = await Promise.all(
+    [0, 9, 10, 29, 30].map((sequence) => world(`?upTo=${sequence}`)),
+  );
+  const entity = (name) => late.entities.find((row) => row.safe_name === `[테스트] ${name}`);
+  const explorer = entity("인물 A");
+  const team = entity("탐사대");
+  const family = entity("은빛 집단");
+  const shinsu = entity("신수 기초 규칙");
+  const ability = entity("흐름 감지");
+  const position = entity("관측 담당");
+  assert.ok(explorer && team && family && shinsu && ability && position);
+
+  function fact(data, owner, kind, value) {
+    return data.facts.find((row) => row.entity_id === owner.id && row.kind === kind && row.value === value);
+  }
+
+  function link(data, from, to, type) {
+    return data.relationships.find((row) => row.from_entity_id === from.id && row.to_entity_id === to.id && row.relation_type === type);
+  }
+
+  function expectEvidence(data, row, seq, label) {
+    assert.equal(row?.reveal_seq, seq);
+    const source = data.sources.find((item) => item.id === row.source_id);
+    assert.equal(source?.reveal_seq, seq);
+    assert.equal(source?.safe_label, `[테스트] ${label}`);
+  }
+
+  for (const data of [overview, beforeEarly]) {
+    const body = JSON.stringify(data);
+    assert.doesNotMatch(body, /길잡이 A|탐사 기록 근거|탐사대 소속 근거|은빛 집단/);
+    assert.ok(!body.includes(explorer.id) && !body.includes(team.id));
+  }
+  expectEvidence(early, fact(early, explorer, "alias", "[테스트] 길잡이 A"), 10, "탐사 기록 근거");
+  expectEvidence(early, link(early, explorer, team, "MEMBER_OF"), 10, "탐사대 소속 근거");
+  expectEvidence(early, fact(early, team, "organization_kind", "faction"), 10, "탐사 기록 근거");
+  expectEvidence(early, fact(early, shinsu, "rule_kind", "shinsu"), 10, "탐사 기록 근거");
+  assert.ok(early.entities.some((row) => row.id === family.id));
+
+  const lateMembership = link(late, explorer, family, "MEMBER_OF");
+  expectEvidence(late, lateMembership, 30, "은빛 집단 소속 근거");
+  for (const data of [early, beforeLate]) {
+    const body = JSON.stringify(data);
+    assert.doesNotMatch(body, /30회차 별명|30회차 관계 근거|은빛 집단 소속 근거|관측과 감지 근거|흐름 감지|관측 담당/);
+    assert.ok(!body.includes(lateMembership.id) && !body.includes(lateMembership.source_id) && !body.includes(ability.id));
+    assert.equal(fact(data, family, "organization_kind", "family"), undefined);
+    assert.equal(link(data, explorer, family, "MEMBER_OF"), undefined);
+  }
+  expectEvidence(late, fact(late, explorer, "alias", secretAlias), 30, "30회차 관계 근거");
+  expectEvidence(late, fact(late, family, "organization_kind", "family"), 30, "은빛 집단 소속 근거");
+  expectEvidence(late, fact(late, explorer, "position", "[테스트] 관측 담당"), 30, "관측과 감지 근거");
+  expectEvidence(late, fact(late, position, "rule_kind", "position"), 30, "관측과 감지 근거");
+  expectEvidence(late, link(late, explorer, ability, "USES_ABILITY"), 30, "관측과 감지 근거");
+});
+
 test("전체 보기도 추론·초안·철회 근거·숨은 관계 끝점을 반환하지 않는다", async () => {
   const complete = await world("?upTo=all");
   assert.equal(complete.scope.upTo, "all");
   assert.ok(complete.facts.some((fact) => fact.value === secretAlias));
-  assert.doesNotMatch(JSON.stringify(complete), /미확정 가설|비공개 초안|철회된 근거|철회 인물/);
+  assert.doesNotMatch(JSON.stringify(complete), /미확정 가설|비공개 초안|철회된 근거|철회 인물|숨은 소속 근거/);
   assert.ok(complete.relationships.every((relation) =>
     complete.entities.some((entity) => entity.id === relation.from_entity_id)
     && complete.entities.some((entity) => entity.id === relation.to_entity_id),
@@ -113,7 +169,13 @@ test("미공개 분기를 숨기고 공개 뒤에도 선택한 세계선의 사�
 
 test("애니판은 자체 데이터와 유효한 회차만 사용한다", async () => {
   const anime = await world("?continuity=anime&upTo=10");
-  assert.deepEqual(anime.entities.map((entity) => entity.safe_name), ["[테스트] 애니판 전용 장소"]);
+  assert.deepEqual(anime.entities.map((entity) => entity.safe_name), ["[테스트] 애니판 전용 장소", "[테스트] 인물 A"]);
+  const original = await world("?continuity=original&upTo=10");
+  const animeCharacter = anime.entities.find((entity) => entity.kind === "character");
+  assert.ok(!original.entities.some((entity) => entity.id === animeCharacter.id));
+  assert.ok(anime.facts.some((fact) => fact.entity_id === animeCharacter.id && fact.value === "[테스트] 애니판 별칭"));
+  assert.doesNotMatch(JSON.stringify(anime), /길잡이 A|탐사대|탐사 기록 근거/);
+  assert.doesNotMatch(JSON.stringify(original), /애니판 별칭|애니판 인물 근거/);
   assert.deepEqual(anime.relationships, []);
   assert.deepEqual(await world("?continuity=anime&upTo=30", 400), { error: "INVALID_SCOPE" });
 });

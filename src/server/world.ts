@@ -11,6 +11,13 @@ import { readRows } from "./postgrest";
 const idRow = z.object({ id: z.guid() });
 const chapterRow = z.object({ sequence: z.int() });
 const evidenceFields = "id,reveal_seq,source_id";
+const factOwnerKinds = {
+  location_kind: "location",
+  floor_number: "location",
+  organization_kind: "organization",
+  rule_kind: "rule",
+  position: "character",
+};
 
 export async function getWorld(query: WorldQuery) {
   const work = await getPublishedWork(query.work);
@@ -55,7 +62,7 @@ export async function getWorld(query: WorldQuery) {
     readRows("entities", entityView, { ...confirmed, select: `${evidenceFields},kind,safe_name` }),
     readRows("entity_facts", factRow, {
       ...confirmed, ...lineFilter, select: `${evidenceFields},entity_id,kind,value,worldline_id`,
-      kind: "in.(alias,description,location_kind,floor_number)",
+      kind: `in.(alias,description,${Object.keys(factOwnerKinds).join(",")})`,
     }),
     readRows("relationships", relationshipView, {
       ...confirmed, ...lineFilter, select: `${evidenceFields},from_entity_id,to_entity_id,relation_type,worldline_id`,
@@ -71,7 +78,7 @@ export async function getWorld(query: WorldQuery) {
     const entityKind = entityKinds.get(row.entity_id);
     if (!entityKind || !hasEvidence(row)) return [];
     if (row.kind === "alias" || row.kind === "description") return [row];
-    if (entityKind !== "location") return [];
+    if (entityKind !== factOwnerKinds[row.kind]) return [];
     const checked = factView.safeParse(row);
     return checked.success ? [checked.data] : [];
   });
