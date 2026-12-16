@@ -5,6 +5,7 @@ import { cache } from "react";
 import { workTypeLabels } from "../../../lib/work-catalog";
 import { supportsTowerExplorer } from "../../../lib/world-structure";
 import { getWorkOverview } from "../../../server/catalog";
+import { findReviewedEdition } from "../../../server/recap";
 
 const readOverview = cache(getWorkOverview);
 type DetailProps = { params: Promise<{ slug: string }> };
@@ -21,6 +22,7 @@ export default async function WorkDetailPage({ params }: DetailProps) {
   const { slug } = await params;
   const work = await readOverview(slug);
   if (!work) notFound();
+  const reviewed = work.safe_summary.startsWith("[로컬 테스트]") && await findReviewedEdition(slug);
 
   return (
     <main className="catalog-container py-8 sm:py-14">
@@ -48,11 +50,14 @@ export default async function WorkDetailPage({ params }: DetailProps) {
             <h2 id="work-overview" className="text-xl font-bold tracking-tight">작품 개요</h2>
             <span className="rounded-sm bg-canvas px-2.5 py-1 text-sm font-semibold text-accent">0회차</span>
           </div>
-          {work.safe_summary ? (
+          {reviewed ? (
+            <p className="max-w-prose leading-relaxed">복귀 요약에서 한국어 원작 1부의 사건과 인물 관계를 읽은 회차까지 확인하세요. 세계관 구조와 백과는 아직 테스트 자료입니다.</p>
+          ) : work.safe_summary ? (
             <p className="max-w-prose whitespace-pre-line leading-relaxed [overflow-wrap:anywhere]">{work.safe_summary}</p>
           ) : <p className="text-muted">공개된 작품 소개가 없습니다.</p>}
           <p className="mt-5 text-sm leading-relaxed text-muted">스포일러 없는 개요입니다.</p>
           <nav aria-label="세계관 탐색" className="mt-5 flex flex-wrap gap-2.5">
+            <Link href={`/works/${work.slug}/recap${reviewed ? "?continuity=original-kr" : ""}`} prefetch={false} className="inline-flex min-h-11 items-center rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-[#44337b]">복귀 요약</Link>
             <Link href={`/works/${work.slug}/world`} prefetch={false} className="inline-flex min-h-11 items-center rounded-lg border border-rule px-4 text-sm font-semibold text-accent hover:bg-canvas">
               세계관 구조
             </Link>

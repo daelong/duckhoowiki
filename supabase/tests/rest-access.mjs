@@ -15,6 +15,8 @@ const tables = [
   "worldline_transitions",
   "event_links",
   "event_participants",
+  "reports",
+  "cms_revisions",
 ];
 
 function localUrl(value) {

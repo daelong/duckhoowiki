@@ -8,9 +8,10 @@ if (!host.startsWith("unix:///") && !host.startsWith("npipe:////./pipe/")) {
   throw new Error("The W1-04 fixture can only be seeded into a local Docker context.");
 }
 
-const fixture = readFileSync(new URL("../supabase/fixtures/tower_of_god_demo.sql", import.meta.url));
+const seed = process.argv.includes("--recap") ? "tower_of_god_recap" : "tower_of_god_demo";
+const fixture = readFileSync(new URL(`../supabase/fixtures/${seed}.sql`, import.meta.url));
 execFileSync("docker", [
   "--context", context, "exec", "-i", "supabase_db_duckhoowiki",
   "psql", "-X", "-q", "-v", "ON_ERROR_STOP=1", "--single-transaction", "-U", "postgres", "-d", "postgres",
 ], { input: fixture, stdio: ["pipe", "inherit", "inherit"] });
-console.log("Loaded the local Tower of God fixture (tower-of-god).");
+console.log(`Loaded local fixture: ${seed}.`);

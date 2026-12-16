@@ -42,7 +42,9 @@ supabase test db supabase/tests/database/initial_content.sql
 
 [로컬 Studio](http://127.0.0.1:54323/project/default/editor)의 `public.works`, `chapters`, `entities`에서 《신의 탑》 테스트 데이터를 확인할 수 있다. 테스트 인물·사건·관계·출처는 합성 자료다.
 
-`supabase status --output env`의 로컬 `API_URL`과 `SERVICE_ROLE_KEY`를 `.env.local`의 `NEXT_PUBLIC_SUPABASE_URL`과 `SUPABASE_SECRET_KEY`에 설정한다. 앱을 `pnpm dev`로 실행한 상태에서 `pnpm test:spoilers`로 `/api/works/tower-of-god/world`의 공개 범위를 검증한다. 기본값은 0회차이고 `?upTo=10`과 `?upTo=30`으로 범위를 지정할 수 있다.
+`supabase status --output env`의 로컬 `API_URL`과 `SERVICE_ROLE_KEY`를 `.env.local`의 `NEXT_PUBLIC_SUPABASE_URL`과 `SUPABASE_SECRET_KEY`에 설정한다. Auth용 `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`에는 `PUBLISHABLE_KEY`를 넣으며, 기존 로컬 스택은 `ANON_KEY`를 사용할 수 있다. 로컬 HTTP 개발에서는 `NEXT_PUBLIC_SITE_URL=http://localhost:3000`을 사용한다.
+
+앱을 `pnpm dev`로 실행한 상태에서 `pnpm test:spoilers`로 `/api/works/tower-of-god/world`의 공개 범위를 검증한다. 기본값은 0회차이고 `?upTo=10`과 `?upTo=30`으로 범위를 지정할 수 있다.
 
 작품 상세에서 [Tower Explorer](http://localhost:3000/works/tower-of-god/world?view=floors)를 열 수 있다. 테스트 데이터의 입구 층은 0회차에 층 번호 미상으로 표시되고, 10회차에 층 번호가 공개된다. 30회차에는 상층과 하위 장소가 추가된다. 기존 로컬 DB에도 `pnpm db:seed:local`을 다시 실행해 층·장소 데이터를 추가할 수 있다.
 
@@ -55,6 +57,40 @@ pnpm exec playwright install chromium
 pnpm build
 pnpm test:e2e
 ```
+
+### 신의 탑 1부 복귀 요약 시범
+
+W2-05까지 마이그레이션을 적용하고 기본 합성 시드를 준비한 뒤 `node scripts/seed-local.mjs --recap`을 실행한다. 이 명령은 로컬 Docker DB에서만 동작한다. [복귀 요약](http://127.0.0.1:3000/works/tower-of-god/recap?continuity=original-kr)에서 **아직 읽지 않음 → 예고편 → 1부 1화 → 1부 2화**를 선택해 비교할 수 있다. [원작 대조 기록](docs/works/TOWER_OF_GOD_PART_1_REVIEW.md)에 따라 2화 도입부까지 일부 장면을 다뤘다.
+
+로컬 검수본의 설정 기준은 `original-kr`이다. 예고편은 공개 순서 1이고 1부 1화는 공개 순서 2다. 합성 테스트의 `original`과 `anime`는 기존 회차를 유지한다. 검수 시드는 한 트랜잭션 안에서만 임시 관리자 역할을 사용하며, 이미 등록된 검수본은 다시 쓰지 않는다. 운영 콘텐츠 승인이나 공개 이용 권리 확인은 별도로 진행한다.
+
+기본 브라우저 테스트에는 합성 자료를 사용한다. 검수 시드를 포함한 테스트는 빌드 후 PowerShell에서 실행한다.
+
+```powershell
+$env:DUCKHOO_TEST_RECAP = "1"
+pnpm test:e2e
+```
+
+### 로컬 관리자 CMS
+
+로컬 Studio의 **Authentication → Users**에서 이메일이 확인된 사용자를 만든다. 사용자의 Auth UUID를 복사해 로컬 **SQL Editor**에서 권한을 등록한다.
+
+```sql
+insert into public.admin_users (user_id, role)
+values ('사용자의 Auth UUID'::uuid, 'admin');
+```
+
+등록한 계정으로 [관리자 로그인](http://localhost:3000/admin/login)을 열면 CMS에 들어갈 수 있다. `GET /api/admin/session`은 관리자 권한 확인에, 같은 출처의 `POST /api/admin/session`은 로그아웃에 사용한다.
+
+**초안·출처 편집**에서 작품과 설정 기준을 등록하고, 선택한 기준의 회차·출처·콘텐츠를 편집한다. 기존 공개 항목은 읽기 전용이다. 출처와 공개 시점이 확인되기 전에는 값을 비워 둘 수 있고, 미확정 설정은 `canon_status`와 `review_note`를 포함한 내부 초안으로 관리한다.
+
+항목을 선택한 뒤 사유를 입력하고 **검수 요청 → 승인 및 공개** 순서로 처리한다. 공개된 항목은 **공개 철회 → 초안으로 전환** 후 편집한다. **최근 수정 이력**에서 이전 버전을 편집기로 불러와 저장할 수 있다. 저장 후 다시 검수한다. 회차 정의는 설정 기준에 속하며 개별 공개 상태가 없다.
+
+출처나 인물 등 연결된 기록을 함께 처리할 때는 **함께 처리할 항목 추가**에 선택한 항목을 뺀 JSON 배열을 입력한다. 각 원소는 `table`과 `id`를 갖고, 같은 설정 기준 안에서 선택한 항목을 포함해 최대 100건까지 처리한다. 관리자 미리보기는 선택한 회차의 공개 복귀 요약을 새 탭에 연다. [오류 제보](http://127.0.0.1:3000/admin/reports)에서는 접수된 사건·관계 제보에 수정 완료 또는 반려 사유를 남긴다. 독자용 접수는 W4-03 범위다.
+
+**JSON 가져오기**에서 설정 기준을 선택하고 **출처 예시 넣기**로 입력 형태를 확인할 수 있다. `records` 배열의 각 항목은 `table`, UUID인 `id`, `values`를 포함한다. 회차는 `reveal_seq` 또는 `reveal_part`의 `part_key`와 `part_episode_no`로 지정한다. 한 번에 최대 100개를 확인할 수 있다. 미리보기 이후 **초안으로 가져오기**를 누르면 입력과 의존성을 다시 확인한 뒤 일괄 저장한다. 가져오기로 만든 회차를 같은 요청의 출처와 콘텐츠가 참조할 수 있으며, 회차 자체의 `source_id`는 먼저 등록된 출처를 사용한다.
+
+Playwright 관리자 테스트는 로컬 Docker와 위 Auth 설정을 사용한다. 일회용 관리자·일반 계정을 생성해 권한을 검증한 뒤 삭제한다. Windows에서 로컬 Docker 엔진이 `desktop-linux` 컨텍스트에 있으면 해당 컨텍스트에서 테스트를 실행한다.
 
 로컬 Supabase를 통해 익명·일반 인증 역할의 REST 권한을 검사하려면 같은 PowerShell 세션에서 로컬 API 키를 전달한다. 테스트는 임시 Auth 사용자와 초안 행을 만든 뒤 정리한다.
 
