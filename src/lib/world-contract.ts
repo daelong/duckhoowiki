@@ -61,6 +61,8 @@ export const eventView = evidence.extend({
   title: z.string(), summary: z.string().nullable(), story_order: z.int().nullable(),
   time_precision: z.enum(["exact", "estimated", "relative", "unknown"]), worldline_id: worldlineId,
 });
+export const eventParticipantView = evidence.extend({ event_id: z.guid(), entity_id: z.guid() });
+export type EventParticipant = z.output<typeof eventParticipantView>;
 
 export const worldResponse = z.object({
   work: workView,

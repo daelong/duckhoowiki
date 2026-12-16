@@ -2,7 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 import {
-  entityView, eventView, factRow, factView, relationshipView, sourceView, worldlineView, worldResponse,
+  entityView, eventParticipantView, eventView, factRow, factView, relationshipView, sourceView, worldlineView, worldResponse,
   type WorldQuery,
 } from "@/lib/world-contract";
 import { getPublishedWork } from "./catalog";
@@ -19,7 +19,7 @@ const factOwnerKinds = {
   position: "character",
 };
 
-export async function getWorld(query: WorldQuery) {
+export async function getWorld(query: WorldQuery, { includeEventParticipants = false } = {}) {
   const work = await getPublishedWork(query.work);
   if (!work) return { kind: "missing" } as const;
 
@@ -58,7 +58,7 @@ export async function getWorld(query: WorldQuery) {
   const lineFilter: Record<string, string> = currentLine
     ? { or: `(worldline_id.is.null,worldline_id.eq.${currentLine.id})` }
     : { worldline_id: "is.null" };
-  const [entities, facts, relationships, events] = await Promise.all([
+  const [entities, facts, relationships, events, participants] = await Promise.all([
     readRows("entities", entityView, { ...confirmed, select: `${evidenceFields},kind,safe_name` }),
     readRows("entity_facts", factRow, {
       ...confirmed, ...lineFilter, select: `${evidenceFields},entity_id,kind,value,worldline_id`,
@@ -70,6 +70,9 @@ export async function getWorld(query: WorldQuery) {
     readRows("events", eventView, {
       ...confirmed, ...lineFilter, select: `${evidenceFields},title,summary,story_order,time_precision,worldline_id`,
     }),
+    includeEventParticipants ? readRows("event_participants", eventParticipantView, {
+      ...confirmed, select: `${evidenceFields},event_id,entity_id`,
+    }) : [],
   ]);
 
   const visibleEntities = entities.filter(hasEvidence);
@@ -91,12 +94,18 @@ export async function getWorld(query: WorldQuery) {
     entityKinds.has(row.from_entity_id) && entityKinds.has(row.to_entity_id) && hasEvidence(row),
   );
   const visibleEvents = events.filter(hasEvidence);
+  const eventIds = new Set(visibleEvents.map(({ id }) => id));
+  const visibleParticipants = participants.filter((row) =>
+    eventIds.has(row.event_id) && entityKinds.has(row.entity_id) && hasEvidence(row),
+  );
   const sourceIds = new Set(
-    [...visibleLines, ...visibleEntities, ...visibleFacts, ...visibleRelationships, ...visibleEvents].map((row) => row.source_id),
+    [...visibleLines, ...visibleEntities, ...visibleFacts, ...visibleRelationships, ...visibleEvents, ...visibleParticipants]
+      .map((row) => row.source_id),
   );
 
   return {
     kind: "ok",
+    participants: visibleParticipants,
     data: worldResponse.parse({
       work,
       scope: { continuity: query.continuity, upTo: query.upTo, line: currentLine?.slug ?? null },

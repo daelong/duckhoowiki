@@ -185,3 +185,51 @@ test("미등록 회차와 범위 충돌을 전체 공개로 처리하지 않는�
     assert.deepEqual(await world(search, 400), { error: "INVALID_SCOPE" });
   }
 });
+
+async function graph(search = "", status = 200) {
+  const response = await fetch(new URL(`/api/works/tower-of-god/relationships${search}`, origin));
+  const body = await response.json();
+  assert.equal(response.status, status, `${search}: ${JSON.stringify(body)}`);
+  assert.match(response.headers.get("cache-control") ?? "", /\bprivate\b.*\bno-store\b/);
+  return body;
+}
+
+test("관계도는 0·10·29·30회차의 직접 연결과 근거만 반환한다", async () => {
+  const [zero, early, boundary, late] = await Promise.all([graph(), ...[10, 29, 30].map((n) => graph(`?upTo=${n}`))]);
+  assert.equal(zero.scope.upTo, 0);
+  assert.doesNotMatch(JSON.stringify(zero), /인물 A|10회차 사건/);
+  for (const data of [early, boundary]) {
+    assert.deepEqual(new Set(data.edges.map(({ type }) => type)), new Set(["ALLY_OF", "MEMBER_OF"]));
+    assert.doesNotMatch(JSON.stringify(data), /SIBLING_OF|30회차 관계 근거|은빛 집단 소속 근거|상층 기록실|과거 사건/);
+  }
+  assert.ok(late.edges.some(({ type, evidence }) => type === "SIBLING_OF" && evidence.source.safe_label.includes("30회차 관계 근거")));
+  assert.ok(late.nodes.some(({ kind }) => kind === "family"));
+  assert.ok(late.edges.every(({ from, to }) => late.focus === from || late.focus === to));
+  assert.ok(late.edges.every(({ from, to }) => [from, to].every((id) => late.nodes.some((node) => node.id === id))));
+  assert.doesNotMatch(JSON.stringify(late), /비공개 초안|근거 철회 인물|숨은 소속 근거|분기 전용 사건/);
+
+  const filtered = await graph(`?upTo=30&focus=${late.focus}&type=SIBLING_OF`);
+  assert.deepEqual(filtered.edges.map(({ type }) => type), ["SIBLING_OF"]);
+  assert.equal(filtered.nodes.length, 2);
+  assert.doesNotMatch(JSON.stringify(await graph("?upTo=10")), /SIBLING_OF|30회차 관계 근거/);
+});
+
+test("관계도는 없는 중심과 숨은 중심을 구분하지 않고 설정 기준과 분기를 분리한다", async () => {
+  const early = await graph("?upTo=10");
+  const late = await graph("?upTo=30");
+  const futureEvent = late.choices.find(({ name }) => name === secretEvent);
+  assert.ok(futureEvent);
+  const missing = await graph("?upTo=10&focus=00000000-0000-4000-8000-000000000000", 404);
+  assert.deepEqual(await graph(`?upTo=10&focus=${encodeURIComponent(futureEvent.id)}`, 404), missing);
+  assert.deepEqual(await graph(`?continuity=anime&upTo=10&focus=${early.focus}`, 404), missing);
+  assert.deepEqual(await graph("?continuity=original-kr", 404), missing);
+  assert.deepEqual(await graph("?upTo=19&line=branch", 404), missing);
+  const branch = await graph("?upTo=20&line=branch");
+  assert.ok(branch.choices.some(({ name }) => name === branchEvent));
+  assert.deepEqual((await graph("?continuity=anime&upTo=10")).edges, []);
+
+  for (const invalid of ["?type=UNKNOWN", "?upTo=31", "?upTo=0&upTo=all", "?focus=private"]) {
+    assert.deepEqual(await graph(invalid, 400), { error: "INVALID_SCOPE" });
+  }
+  assert.doesNotMatch(JSON.stringify(await graph("?upTo=all")), /비공개 초안|근거 철회 인물|숨은 소속 근거/);
+});

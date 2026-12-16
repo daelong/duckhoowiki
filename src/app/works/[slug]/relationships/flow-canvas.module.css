@@ -1,0 +1,69 @@
+.canvas {
+  height: clamp(25rem, 62vh, 39rem);
+  min-width: 0;
+  overflow: hidden;
+  background: #fbf8ff;
+  border: 1px solid var(--color-rule);
+  border-radius: 1rem;
+}
+
+.canvas :is(.node, .center) {
+  width: 172px;
+  padding: .6rem .75rem;
+  background: var(--color-surface);
+  border: 1px solid #a99cc2;
+  border-radius: .75rem;
+  color: var(--color-ink);
+  font-size: .9rem;
+  line-height: 1.3;
+  text-align: center;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.canvas .center {
+  color: white;
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  cursor: default;
+}
+
+.node small, .center small {
+  display: block;
+  margin-bottom: .2rem;
+  font-size: .75rem;
+}
+
+.canvas :global(.react-flow__handle) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.controls {
+  display: flex;
+  overflow: hidden;
+  border: 1px solid var(--color-rule);
+  border-radius: .6rem;
+  background: var(--color-surface);
+}
+
+.controls button {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding-inline: .5rem;
+  color: var(--color-accent);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.controls button + button {
+  border-inline-start: 1px solid var(--color-rule);
+}
+
+.controls button:hover {
+  background: var(--color-canvas);
+}
+
+.controls button:focus-visible {
+  outline-offset: -3px;
+}
