@@ -63,6 +63,26 @@ describe("관계도 공개 DTO", () => {
     expect(graph?.focus).toBe(a.id);
   });
 
+  it("동명 인물은 공개 전 검색 후보에서 제외하고 공개 후에도 각자의 직접 관계만 표시한다", () => {
+    const namesake = { ...a, id: id(22), reveal_seq: 30, source_id: late.id };
+    const data = {
+      ...world, entities: [namesake, ...world.entities],
+      relationships: [ally, { ...membership, from_entity_id: namesake.id }],
+    };
+    const search = `q=${a.safe_name}`;
+    const initial = buildRelationshipGraph(data, [], query(`upTo=10&${search}`))!;
+    expect(initial.choices).toEqual([{ id: a.id, name: a.safe_name }]);
+    expect(JSON.stringify(initial)).not.toContain(namesake.id);
+    expect(buildRelationshipGraph(data, [], query(`upTo=10&${search}&focus=${namesake.id}`))).toBeNull();
+
+    const complete = { ...data, scope: { ...data.scope, upTo: 30 } };
+    const selected = buildRelationshipGraph(complete, [], query(`upTo=30&${search}&focus=${namesake.id}`))!;
+    expect(selected.choices.map(({ id }) => id)).toEqual([namesake.id, a.id]);
+    expect(selected.nodes.map(({ id }) => id)).toEqual([namesake.id, family.id]);
+    expect(selected.types).toEqual(["MEMBER_OF"]);
+    expect(selected.edges).toMatchObject([{ from: namesake.id, to: family.id, evidence: { source: late } }]);
+  });
+
   it("사건의 직접 참여에는 공개 가능한 사건, 참여자, 연결 근거가 필요하다", () => {
     const participants = [
       { ...evidence, id: id(15), entity_id: a.id, event_id: event.id },

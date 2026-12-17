@@ -2,6 +2,8 @@ import "server-only";
 
 import { z } from "zod";
 
+export class MissingTableError extends Error {}
+
 async function dataRequest(path: string, query: Record<string, string>, payload?: unknown) {
   const baseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const secret = process.env.SUPABASE_SECRET_KEY;
@@ -26,6 +28,9 @@ export async function readRows<Row extends z.ZodType>(
   query: Record<string, string>,
 ): Promise<z.output<Row>[]> {
   const response = await dataRequest(table, query);
+  if (response.status === 404 && (await response.json().catch(() => null))?.code === "PGRST205") {
+    throw new MissingTableError(table);
+  }
   if (!response.ok) throw new Error(`Supabase read failed for ${table} (${response.status})`);
   return z.array(schema).parse(await response.json());
 }

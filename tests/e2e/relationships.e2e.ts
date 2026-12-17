@@ -11,7 +11,7 @@ test("작품 상세에서 관계도를 열어 직접 관계, 줌, 관계 필터�
   await expect(page.getByText("원작 설정 기준 · 0회차")).toBeVisible();
   await expect(page.getByRole("main")).not.toContainText("인물 A");
 
-  await page.getByLabel("읽은 회차").fill("30");
+  await page.getByRole("combobox", { name: "읽은 회차" }).selectOption("30");
   await page.getByRole("button", { name: "적용" }).click();
   const canvas = page.getByRole("region", { name: "관계도 캔버스" });
   const viewport = canvas.locator(".react-flow__viewport");
@@ -36,6 +36,7 @@ test("작품 상세에서 관계도를 열어 직접 관계, 줌, 관계 필터�
 
 test("320px와 키보드에서 목록을 탐색하고 범위를 낮추면 미래 관계와 선택을 지운다", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto(`${path}?upTo=0`);
   await page.goto(`${path}?upTo=30`);
   await expect(page.getByRole("region", { name: "관계도 캔버스" })).toHaveCount(0);
   const relations = page.getByRole("region", { name: list });
@@ -45,7 +46,7 @@ test("320px와 키보드에서 목록을 탐색하고 범위를 낮추면 미래
   await expect(relationship).toHaveAttribute("aria-pressed", "true");
   await expect(page.evaluate(() => document.documentElement.scrollWidth)).resolves.toBe(320);
 
-  await page.getByLabel("읽은 회차").fill("10");
+  await page.getByRole("combobox", { name: "읽은 회차" }).selectOption("10");
   await page.getByRole("button", { name: "적용" }).click();
   await expect(relations).toContainText("동료");
   await expect(relations).not.toContainText(/형제자매|가문|은빛 집단 소속 근거/);
@@ -53,8 +54,10 @@ test("320px와 키보드에서 목록을 탐색하고 범위를 낮추면 미래
   await page.reload();
   await expect(relations).not.toContainText("30회차 관계 근거");
   await page.goBack();
-  await expect(relations).toContainText("형제자매");
+  await expect(page.getByRole("combobox", { name: "읽은 회차" })).toHaveValue("0");
+  await expect(page.getByRole("main")).not.toContainText(/형제자매|30회차 관계 근거/);
   await page.goForward();
+  await expect(page.getByRole("combobox", { name: "읽은 회차" })).toHaveValue("10");
   await expect(relations).not.toContainText("형제자매");
 
   await relations.getByRole("link", { name: "[테스트] 탐사대" }).focus();
@@ -88,6 +91,9 @@ test("세계와 사건을 찾을 수 있고 미래 항목과 근거는 HTML에�
   await expect(page.getByRole("region", { name: list })).toContainText("표시할 직접 관계가 없습니다.");
 
   await page.getByRole("combobox", { name: "설정 기준", exact: true }).selectOption("anime");
+  const progress = page.getByRole("combobox", { name: "읽은 회차" });
+  await expect(progress).toHaveValue("0");
+  await progress.selectOption("10");
   await page.getByRole("button", { name: "적용" }).click();
   await expect(page.getByText("애니메이션 설정 기준 · 10회차")).toBeVisible();
   await expect(page.getByRole("region", { name: list })).not.toContainText(/동료|탐사대/);

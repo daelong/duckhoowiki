@@ -2,11 +2,11 @@ import "server-only";
 
 import { z } from "zod";
 import {
-  entityView, eventParticipantView, eventView, factRow, factView, relationshipView, sourceView, worldlineView, worldResponse,
+  entityView, eventLocationView, eventParticipantView, eventView, factRow, factView, relationshipView, sourceView, worldlineView, worldResponse,
   type WorldQuery,
 } from "@/lib/world-contract";
 import { getPublishedWork } from "./catalog";
-import { readRows } from "./postgrest";
+import { MissingTableError, readRows } from "./postgrest";
 
 const idRow = z.object({ id: z.guid() });
 const chapterRow = z.object({ sequence: z.int() });
@@ -19,7 +19,7 @@ const factOwnerKinds = {
   position: "character",
 };
 
-export async function getWorld(query: WorldQuery, { includeEventParticipants = false } = {}) {
+export async function resolveWorldScope(query: WorldQuery) {
   const work = await getPublishedWork(query.work);
   if (!work) return { kind: "missing" } as const;
 
@@ -55,10 +55,17 @@ export async function getWorld(query: WorldQuery, { includeEventParticipants = f
   const currentLine = visibleLines.find((line) => line.slug === (query.line ?? "main"));
   if (query.line && !currentLine) return { kind: "missing" } as const;
 
+  return { kind: "ok", work, confirmed, sources, hasEvidence, visibleLines, currentLine } as const;
+}
+
+export async function getWorld(query: WorldQuery, { includeEventParticipants = false, timeline = false } = {}) {
+  const scope = await resolveWorldScope(query);
+  if (scope.kind !== "ok") return scope;
+  const { work, confirmed, sources, hasEvidence, visibleLines, currentLine } = scope;
   const lineFilter: Record<string, string> = currentLine
     ? { or: `(worldline_id.is.null,worldline_id.eq.${currentLine.id})` }
     : { worldline_id: "is.null" };
-  const [entities, facts, relationships, events, participants] = await Promise.all([
+  const [entities, facts, relationships, events, participants, locations] = await Promise.all([
     readRows("entities", entityView, { ...confirmed, select: `${evidenceFields},kind,safe_name` }),
     readRows("entity_facts", factRow, {
       ...confirmed, ...lineFilter, select: `${evidenceFields},entity_id,kind,value,worldline_id`,
@@ -68,10 +75,17 @@ export async function getWorld(query: WorldQuery, { includeEventParticipants = f
       ...confirmed, ...lineFilter, select: `${evidenceFields},from_entity_id,to_entity_id,relation_type,worldline_id`,
     }),
     readRows("events", eventView, {
-      ...confirmed, ...lineFilter, select: `${evidenceFields},title,summary,story_order,time_precision,worldline_id`,
+      ...confirmed, ...lineFilter, select: `${evidenceFields},title,summary,story_order,time_precision,worldline_id${timeline ? ",story_time_label" : ""}`,
     }),
-    includeEventParticipants ? readRows("event_participants", eventParticipantView, {
+    includeEventParticipants || timeline ? readRows("event_participants", eventParticipantView, {
       ...confirmed, select: `${evidenceFields},event_id,entity_id`,
+    }) : [],
+    timeline ? readRows("event_locations", eventLocationView, {
+      ...confirmed, select: `${evidenceFields},event_id,location_id,role`,
+    }).catch((error) => {
+      // The shared development DB may still be on the pre-timeline schema.
+      if (error instanceof MissingTableError) return null;
+      throw error;
     }) : [],
   ]);
 
@@ -98,14 +112,18 @@ export async function getWorld(query: WorldQuery, { includeEventParticipants = f
   const visibleParticipants = participants.filter((row) =>
     eventIds.has(row.event_id) && entityKinds.has(row.entity_id) && hasEvidence(row),
   );
+  const visibleLocations = locations?.filter((row) =>
+    eventIds.has(row.event_id) && entityKinds.get(row.location_id) === "location" && hasEvidence(row),
+  ) ?? null;
   const sourceIds = new Set(
-    [...visibleLines, ...visibleEntities, ...visibleFacts, ...visibleRelationships, ...visibleEvents, ...visibleParticipants]
+    [...visibleLines, ...visibleEntities, ...visibleFacts, ...visibleRelationships, ...visibleEvents, ...visibleParticipants, ...(visibleLocations ?? [])]
       .map((row) => row.source_id),
   );
 
   return {
     kind: "ok",
     participants: visibleParticipants,
+    locations: visibleLocations,
     data: worldResponse.parse({
       work,
       scope: { continuity: query.continuity, upTo: query.upTo, line: currentLine?.slug ?? null },

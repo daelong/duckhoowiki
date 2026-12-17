@@ -79,3 +79,41 @@ begin
   delete from auth.users where id = editor;
 end;
 $$;
+
+-- C02 also runs on databases that already have the opening of episode 2.
+do $$
+declare
+  scope_id uuid := pg_temp.recap_id(0);
+  editor uuid := gen_random_uuid();
+  rows_to_write jsonb;
+  targets jsonb;
+  reason text := '로컬 시범 검수 · 네이버웹툰 2화 중반 · 포켓 전달 장면 대조';
+begin
+  -- A withdrawn or deleted record must never be recreated by a later seed.
+  if exists (select from public.cms_revisions where
+    (table_name = 'sources' and record_id = pg_temp.recap_id(113)) or
+    (table_name = 'events' and record_id = pg_temp.recap_id(34))) then
+    return;
+  end if;
+  if not exists (select from public.chapters where continuity_id = scope_id
+    and id = pg_temp.recap_id(3) and sequence = 3 and part_key = 'part-1' and part_episode_no = 2) then
+    return;
+  end if;
+
+  rows_to_write := jsonb_build_array(
+    pg_temp.recap_row('sources', 113, '{
+      "kind":"webtoon","locator":"1부 2화 중반","safe_label":"네이버웹툰 2화 중반","rights_status":"link_only",
+      "url":"https://comic.naver.com/webtoon/detail?titleId=183559&no=3","reveal_seq":3}'),
+    pg_temp.recap_row('events', 34, jsonb_build_object(
+      'title', '에반이 밤에게 건넨 포켓', 'summary', '에반에게서 여분의 A급 포켓을 받은 밤은 유리의 말을 알아듣는다.',
+      'source_id', pg_temp.recap_id(113), 'reveal_seq', 3, 'canon_status', 'confirmed'))
+  );
+  insert into auth.users (id) values (editor);
+  insert into public.admin_users (user_id, role) values (editor, 'admin');
+  perform public.cms_write(editor, scope_id, rows_to_write, false);
+  select jsonb_agg(item - 'values' - 'action') into targets from jsonb_array_elements(rows_to_write) item;
+  perform public.cms_review(editor, scope_id, 'review', targets, reason);
+  perform public.cms_review(editor, scope_id, 'publish', targets, reason);
+  delete from auth.users where id = editor;
+end;
+$$;

@@ -20,8 +20,8 @@ test("모바일에서 작품 상세로 들어가 공개 회차에 맞는 층과 
   await expect(selected.getByText("[테스트] 소개 근거", { exact: true })).toBeVisible();
   await expect(selected.getByText("[테스트] 층 번호 공개 근거", { exact: true })).toHaveCount(0);
 
-  const progress = page.getByRole("spinbutton", { name: "읽은 회차" });
-  await progress.fill("10");
+  const progress = page.getByRole("combobox", { name: "읽은 회차" });
+  await progress.selectOption("10");
   await page.getByRole("button", { name: "적용" }).click();
   await expect(list.getByRole("link", { name: `2층 ${earlyFloor}` })).toBeVisible();
   expect(new URL(page.url()).searchParams.has("space")).toBe(false);
@@ -33,7 +33,7 @@ test("모바일에서 작품 상세로 들어가 공개 회차에 맞는 층과 
   await expect(selected.getByText("[테스트] 소개 문장", { exact: true })).toBeVisible();
   expect(new URL(page.url()).searchParams.get("upTo")).toBe("10");
 
-  await progress.fill("30");
+  await progress.selectOption("30");
   await page.getByRole("button", { name: "적용" }).click();
   await expect(list.getByRole("link")).toHaveText([`2층${earlyFloor}`, `7층${lateFloor}`]);
   await list.getByRole("link", { name: `7층 ${lateFloor}` }).click();

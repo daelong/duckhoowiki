@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import test from "node:test";
 
 const origin = new URL(process.env.DUCKHOO_TEST_APP_URL ?? "http://127.0.0.1:3000");
@@ -8,7 +9,7 @@ async function world(search = "", status = 200) {
   const response = await fetch(new URL(`/api/works/tower-of-god/world${search}`, origin));
   const body = await response.json();
   assert.equal(response.status, status, `${search}: ${JSON.stringify(body)}`);
-  assert.match(response.headers.get("cache-control") ?? "", /\bno-store\b/);
+  assert.match(response.headers.get("cache-control") ?? "", /\bprivate\b.*\bno-store\b/);
   return body;
 }
 
@@ -232,4 +233,150 @@ test("관계도는 없는 중심과 숨은 중심을 구분하지 않고 설정 
     assert.deepEqual(await graph(invalid, 400), { error: "INVALID_SCOPE" });
   }
   assert.doesNotMatch(JSON.stringify(await graph("?upTo=all")), /비공개 초안|근거 철회 인물|숨은 소속 근거/);
+});
+
+async function timeline(search = "", status = 200) {
+  const response = await fetch(new URL(`/api/works/tower-of-god/timeline${search}`, origin));
+  assert.equal(response.status, status, search);
+  assert.match(response.headers.get("cache-control") ?? "", /\bprivate\b.*\bno-store\b/);
+  return response.json();
+}
+
+test("사건은 공개 회차로 제한한 뒤 발생순과 공개순으로 정렬하고 나중에 밝혀진 참여를 제외한다", async () => {
+  const intro = await timeline();
+  assert.equal(intro.scope.upTo, 0);
+  assert.deepEqual(intro.events, []);
+  assert.deepEqual(intro.characters, []);
+  const late = await timeline("?upTo=30");
+  assert.deepEqual(late.events.map((row) => row.story_order), [-5, 10]);
+  const release = await timeline("?upTo=30&order=release");
+  assert.deepEqual(release.events.map((row) => row.story_order), [10, -5]);
+  assert.doesNotMatch(JSON.stringify(release), /분기 전용 사건|비공개 초안|근거 철회 인물/);
+  const actor = late.events[0].participants[0].id;
+  const upper = late.events[0].places[0].floor.id;
+  for (const n of [10, 29]) {
+    const early = await timeline(`?upTo=${n}`);
+    assert.equal(early.events.length, 1);
+    assert.deepEqual(early.events[0].participants, []);
+    assert.equal(early.events[0].places[0].floor.number, 2);
+    assert.doesNotMatch(JSON.stringify(early), /상층|과거 사건|후행 층·장소 근거/);
+    assert.ok(!JSON.stringify(early).includes(upper));
+    assert.deepEqual((await timeline(`?upTo=${n}&character=${actor}`)).events, []);
+    assert.deepEqual(await timeline(`?upTo=${n}&location=${upper}`, 404), { error: "NOT_FOUND" });
+  }
+  const visits = await timeline(`?upTo=30&character=${actor}`);
+  assert.deepEqual(visits.events.map((row) => row.places[0].floor.number), [7, 2]);
+  assert.equal(visits.events[1].participants[0].evidence.revealSequence, 30);
+  assert.equal((await timeline(`?upTo=30&location=${upper}`)).events.length, 1);
+});
+
+test("방문 기록은 설정 기준과 세계선을 섞지 않고 존재하지 않는 선택과 잘못된 범위를 구분한다", async () => {
+  const branch = await timeline("?line=branch&upTo=20");
+  const actor = branch.events.find((row) => row.title === branchEvent).participants[0].id;
+  const visits = await timeline(`?line=branch&upTo=20&character=${actor}`);
+  assert.deepEqual(visits.events.map((row) => row.title), [branchEvent]);
+  assert.deepEqual((await timeline(`?upTo=20&character=${actor}`)).events, []);
+  assert.deepEqual((await timeline("?continuity=anime&upTo=10")).events, []);
+  for (const invalid of ["?upTo=31", "?upTo=10&upTo=30", "?order=invalid", "?location=abc"]) {
+    assert.deepEqual(await timeline(invalid, 400), { error: "INVALID_SCOPE" });
+  }
+  for (const missing of ["?line=branch&upTo=19", `?continuity=anime&upTo=10&character=${actor}`, `?character=${actor}`]) {
+    assert.deepEqual(await timeline(missing, 404), { error: "NOT_FOUND" });
+  }
+});
+
+async function worldlines(search = "", status = 200) {
+  const response = await fetch(new URL(`/api/works/tower-of-god/worldlines${search}`, origin));
+  assert.equal(response.status, status, search);
+  assert.match(response.headers.get("cache-control") ?? "", /\bprivate\b.*\bno-store\b/);
+  return response.json();
+}
+
+test("세계선 전이와 사건 및 순환 경로는 전이 공개 회차부터 보인다", async () => {
+  const overview = await worldlines();
+  assert.deepEqual(overview.scope, { continuity: "original", upTo: 0, line: null });
+  assert.deepEqual(overview.worldlines.map((item) => item.slug), ["main"]);
+  const before = await worldlines("?upTo=19");
+  assert.deepEqual(before.events, []);
+  assert.deepEqual(before.transitions, []);
+  assert.deepEqual(before.sources, overview.sources);
+  const split = await worldlines("?upTo=20");
+  assert.deepEqual(split.worldlines.map((item) => item.slug), ["main", "branch"]);
+  assert.equal(split.transitions.length, 1);
+  assert.equal(split.transitions[0].transition_type, "branch");
+  assert.equal(split.transitions[0].cyclic, false);
+  assert.deepEqual(split.events.map((e) => e.title), ["[테스트] 10회차 사건"]);
+  assert.equal(split.transitions[0].event_id, split.events[0].id);
+  const after = await worldlines("?upTo=30&line=branch");
+  assert.equal(after.scope.line, "branch");
+  assert.deepEqual(after.transitions.map((edge) => edge.transition_type), ["branch", "travel"]);
+  assert.ok(after.transitions.every((edge) => edge.cyclic));
+  assert.equal(after.transitions[1].from_line_id, after.transitions[0].to_line_id);
+  assert.equal(after.transitions[1].to_line_id, after.transitions[0].from_line_id);
+  const serialized = JSON.stringify(await worldlines("?upTo=29"));
+  assert.doesNotMatch(serialized, /과거 사건|세계선 이동 근거|travel/);
+  assert.ok(!serialized.includes(after.transitions[1].source_id) && !serialized.includes(after.transitions[1].id));
+  const all = await worldlines("?upTo=all");
+  assert.deepEqual(all.transitions, after.transitions);
+  assert.doesNotMatch(JSON.stringify(all), /철회된 근거|미공개 전이 근거|분기 전용 사건|review_note|reset|merge/);
+});
+
+test("설정 기준, 미래·없는 세계선, 잘못된 회차와 중복 필터를 분리한다", async () => {
+  const anime = await worldlines("?continuity=anime&upTo=all");
+  assert.deepEqual(anime.worldlines.map((item) => item.safe_label), ["[테스트] 애니판 세계선"]);
+  assert.deepEqual(anime.transitions, []);
+  assert.deepEqual(anime.events, []);
+  assert.doesNotMatch(JSON.stringify(anime), /분기|세계선 이동|기본 세계선/);
+  for (const missing of ["?line=branch&upTo=19", "?line=missing&upTo=all", "?continuity=anime&line=branch&upTo=all", "?continuity=missing"]) {
+    assert.deepEqual(await worldlines(missing, 404), { error: "NOT_FOUND" });
+  }
+  for (const invalid of ["?upTo=31", "?upTo=-1", "?upTo=20&upTo=all", "?line=main&line=branch", "?continuity=anime&upTo=20"]) {
+    assert.deepEqual(await worldlines(invalid, 400), { error: "INVALID_SCOPE" });
+  }
+});
+
+// Match pg_temp.w104_id in tower_of_god_demo.sql, including records no public API should ever return.
+function demoId(key) {
+  const hex = createHash("md5").update(`duckhoowiki-w104-tower-of-god:${key}`).digest("hex");
+  return hex.replace(/^(........)(....)(....)(....)(............)$/, "$1-$2-$3-$4-$5");
+}
+
+test("네 API 모두 전체 공개 이후에도 초안·철회 ID와 회차를 낮춘 뒤의 미래 참조를 숨긴다", async () => {
+  const hidden = [
+    "draft", "withdrawn-entity", "source-archived", "hidden-end", "encycl-draft-team", "encycl-hidden-member",
+    "transition-draft", "transition-source-draft", "transition-withdrawn",
+  ];
+  const future = [
+    "tower-late", "tower-archive", "tower-late-30", "alias-30", "alliance-end-30", "c", "siblings", "source-30", "event-30",
+    "event-10-participant", "event-30-participant", "event-30-location", "transition-travel", "transition-source-30",
+  ];
+  for (const read of [world, graph, timeline, worldlines]) {
+    const all = JSON.stringify(await read("?upTo=all"));
+    assert.ok(all.includes(demoId("event-30")), read.name);
+    assert.doesNotMatch(all, /비공개 초안|철회된 근거|근거 철회 인물|숨은 소속 근거|미공개 전이 근거/);
+    const reduced = JSON.stringify(await read("?upTo=29"));
+    for (const key of hidden) assert.ok(!all.includes(demoId(key)), `${read.name}: ${key}`);
+    for (const key of [...hidden, ...future]) assert.ok(!reduced.includes(demoId(key)), `${read.name}: ${key}`);
+  }
+});
+
+test("관계도 검색의 후보·건수·잘림 표시로 미공개 장소의 존재를 추측할 수 없다", async () => {
+  const query = encodeURIComponent("상층 기록실");
+  const visible = await graph(`?upTo=30&q=${query}`);
+  assert.deepEqual(visible.choices.map(({ id }) => id), [demoId("tower-archive")]);
+  for (const upTo of [29, 10, 0]) {
+    const hidden = await graph(`?upTo=${upTo}&q=${query}`);
+    assert.deepEqual(hidden, await graph(`?upTo=${upTo}&q=no-such-place`));
+    assert.deepEqual(hidden.choices, []);
+    assert.equal(hidden.moreChoices, false);
+    assert.equal(hidden.truncated, false);
+  }
+});
+
+test("네 API 모두 중복 설정 기준과 부별 표시명을 공개 범위로 받아들이지 않는다", async () => {
+  for (const read of [world, graph, timeline, worldlines]) {
+    for (const search of ["?continuity=anime&continuity=original&upTo=all", "?upTo=1부%201화"]) {
+      assert.deepEqual(await read(search, 400), { error: "INVALID_SCOPE" });
+    }
+  }
 });

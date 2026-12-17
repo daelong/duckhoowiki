@@ -20,7 +20,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-`http://localhost:3000`에서 홈을 열 수 있다. 작품 목록·검색·상세는 로컬 Supabase에 연결해 조회한다. `.env.example`에 연결에 필요한 변수 이름이 있으며, 로컬 비밀 값은 `.env.local`에 둔다.
+`http://localhost:3000`에서 홈을 열 수 있다. 앱은 `.env.local`에 지정한 Supabase에 연결한다. 개발용 Cloud를 쓰면 앱 실행에 Docker가 필요하지 않다. 아래 시드와 DB·관리자 테스트는 로컬 Supabase 전용이다. `.env.example`에서 연결에 필요한 변수 이름을 확인할 수 있다.
 
 ```sh
 pnpm typecheck
@@ -44,23 +44,45 @@ supabase test db supabase/tests/database/initial_content.sql
 
 `supabase status --output env`의 로컬 `API_URL`과 `SERVICE_ROLE_KEY`를 `.env.local`의 `NEXT_PUBLIC_SUPABASE_URL`과 `SUPABASE_SECRET_KEY`에 설정한다. Auth용 `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`에는 `PUBLISHABLE_KEY`를 넣으며, 기존 로컬 스택은 `ANON_KEY`를 사용할 수 있다. 로컬 HTTP 개발에서는 `NEXT_PUBLIC_SITE_URL=http://localhost:3000`을 사용한다.
 
-앱을 `pnpm dev`로 실행한 상태에서 `pnpm test:spoilers`로 `/api/works/tower-of-god/world`의 공개 범위를 검증한다. 기본값은 0회차이고 `?upTo=10`과 `?upTo=30`으로 범위를 지정할 수 있다.
+로컬 Supabase에 연결한 앱을 `pnpm dev`로 실행한 상태에서 `pnpm test:spoilers`로 세계관·관계도·타임라인·세계선 API의 공개 범위를 검증한다. 기존 로컬 DB는 `pnpm db:seed:local`을 다시 실행해 30회차에 공개되는 동료 관계 종료 사실을 추가한다. 10~29회차에는 인물 A와 B의 동료 관계가 유지되고 종료 사실은 보이지 않아야 한다.
 
 작품 상세에서 [Tower Explorer](http://localhost:3000/works/tower-of-god/world?view=floors)를 열 수 있다. 테스트 데이터의 입구 층은 0회차에 층 번호 미상으로 표시되고, 10회차에 층 번호가 공개된다. 30회차에는 상층과 하위 장소가 추가된다. 기존 로컬 DB에도 `pnpm db:seed:local`을 다시 실행해 층·장소 데이터를 추가할 수 있다.
 
 작품 상세의 [인물·조직·설정 백과](http://localhost:3000/works/tower-of-god/encyclopedia)에서는 10회차부터 가상 인물의 별칭과 탐사대 소속을 볼 수 있다. 30회차에는 추가 별칭·소속과 포지션이 공개된다. 각 항목에서 공개 회차와 출처를 확인할 수 있다.
 
-로컬 시드와 앱 연결을 준비한 뒤 작품 검색·상세와 세계관 탐색 화면을 브라우저에서 검증한다. Playwright가 별도의 로컬 검증 서버를 시작한다.
+로컬 시드와 앱 연결을 준비한 뒤 작품 검색·상세와 세계관 탐색 화면을 브라우저에서 검증한다. Playwright가 별도의 로컬 검증 서버를 시작한다. 같은 DB에서 관리자 테스트가 임시 사건을 공개하는 동안 타임라인 검사가 실행되지 않도록 전체 검사는 순차 실행한다.
 
 ```sh
 pnpm exec playwright install chromium
 pnpm build
-pnpm test:e2e
+pnpm test:e2e --workers=1
 ```
+
+### 읽은 회차와 공유 링크
+
+[작품 상세](http://localhost:3000/works/tower-of-god)와 각 탐색 화면에서 **설정 기준**과 **읽은 회차**를 고르고 **적용**을 누른다. 복귀 요약에서는 **요약 보기**를 누른다. 처음에는 스포일러 없는 **아직 읽지 않음**으로 시작한다. 원작과 애니메이션의 진도는 작품별로 이 브라우저에만 저장되므로 다른 기기에서는 **링크 복사**로 같은 범위를 열 수 있다.
+
+탭을 옮겨도 설정 기준·회차·세계선을 유지한다. 공유 링크에 지정한 회차는 저장한 진도보다 우선하며, 링크를 여는 것만으로 기존 진도가 바뀌지 않는다. **전체 보기 (스포일러 포함)**는 다음 방문의 기본값으로 저장하지 않는다. 회차나 기준을 바꾸면 이전의 세계선과 상세 선택은 해제된다.
+
+브라우저가 로컬 저장소 접근을 차단하면 뒤로·앞으로 이동할 때 저장한 진도를 확인할 수 없어 개요로 돌아간다. 《신의 탑》 한국어 원작 검수본에서는 복귀 요약으로 관계를 확인할 수 있다. 이 작품의 관계도 탭은 가상 원작과 애니메이션에서만 제공한다.
+
+### 사건 타임라인과 방문 기록
+
+기존 로컬 개발 DB는 `supabase migration up`으로 W3-02까지 적용한 뒤 `pnpm db:seed:local`로 합성 사례를 추가한다. 이 시드는 로컬 Docker 전용이다. 앱의 `.env.local`이 Cloud를 가리키면 로컬 시드 결과는 그 앱에 보이지 않는다.
+
+작품 상세의 [사건 타임라인](http://localhost:3000/works/tower-of-god/timeline?upTo=30)에서 발생순과 공개순을 비교한다. 가상 원작의 10회차 사건은 2층에서 일어난다. 인물 A의 참여와 7층에서 일어난 과거 사건은 30회차에 공개된다. 인물 백과에서는 인물별 방문 기록을, Tower Explorer에서는 층과 장소별 사건을 열 수 있다. 방문 순서만으로 이동 경로를 추정하지 않는다.
+
+Cloud에서 방문 기록을 사용하려면 [사건·장소 마이그레이션](supabase/migrations/20261217090000_event_locations.sql)과 해당 환경에서 검토한 참여·장소 자료가 필요하다. 테이블이 아직 없으면 사건은 표시하고 방문 기록에는 안내를 표시한다.
+
+### 세계선 탐색
+
+작품 상세의 [세계선 탐색](http://localhost:3000/works/tower-of-god/worldlines)에서 읽은 회차를 지정한다. 세계선을 선택하면 그곳에서 출발하거나 도착하는 전환을 볼 수 있다. 지도에서 전환을 누르면 해당 설명으로, 목록에서 사건을 누르면 같은 설정 기준과 회차의 타임라인으로 이동한다. 모바일에서는 전환 목록과 출처를 제공한다.
+
+로컬 합성 시드의 원작 기준은 19회차까지 단일 세계선이다. [20회차](http://localhost:3000/works/tower-of-god/worldlines?upTo=20)에서 분기가, [30회차](http://localhost:3000/works/tower-of-god/worldlines?upTo=30)에서 돌아오는 이동과 순환이 공개된다. 이 사례는 가상 자료이며 한국어 원작 검수본과 별개다. 개발용 Cloud에는 이 시드를 넣지 않았다.
 
 ### 신의 탑 1부 복귀 요약 시범
 
-W2-05까지 마이그레이션을 적용하고 기본 합성 시드를 준비한 뒤 `node scripts/seed-local.mjs --recap`을 실행한다. 이 명령은 로컬 Docker DB에서만 동작한다. [복귀 요약](http://127.0.0.1:3000/works/tower-of-god/recap?continuity=original-kr)에서 **아직 읽지 않음 → 예고편 → 1부 1화 → 1부 2화**를 선택해 비교할 수 있다. [원작 대조 기록](docs/works/TOWER_OF_GOD_PART_1_REVIEW.md)에 따라 2화 도입부까지 일부 장면을 다뤘다.
+기본 합성 시드를 준비한 뒤 `node scripts/seed-local.mjs --recap`을 실행한다. 이 명령은 로컬 Docker DB에서만 동작한다. [복귀 요약](http://127.0.0.1:3000/works/tower-of-god/recap?continuity=original-kr)에서 **아직 읽지 않음 → 예고편 → 1부 1화 → 1부 2화**를 선택해 비교할 수 있다. [원작 대조 기록](docs/works/TOWER_OF_GOD_PART_1_REVIEW.md)에 따라 2화 중반까지 일부 장면을 다뤘다.
 
 로컬 검수본의 설정 기준은 `original-kr`이다. 예고편은 공개 순서 1이고 1부 1화는 공개 순서 2다. 합성 테스트의 `original`과 `anime`는 기존 회차를 유지한다. 검수 시드는 한 트랜잭션 안에서만 임시 관리자 역할을 사용하며, 이미 등록된 검수본은 다시 쓰지 않는다. 운영 콘텐츠 승인이나 공개 이용 권리 확인은 별도로 진행한다.
 
@@ -68,7 +90,7 @@ W2-05까지 마이그레이션을 적용하고 기본 합성 시드를 준비한
 
 ```powershell
 $env:DUCKHOO_TEST_RECAP = "1"
-pnpm test:e2e
+pnpm test:e2e --workers=1
 ```
 
 ### 로컬 관리자 CMS

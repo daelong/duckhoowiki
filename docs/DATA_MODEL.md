@@ -28,7 +28,7 @@ W1-03 [초기 마이그레이션](../supabase/migrations/20261214090000_initial_
 | worldline_transitions | id, continuity_id, from_line_id, to_line_id, event_id, transition_type(branch/travel/merge/reset), reveal_seq, source_id, status, canon_status |
 | event_links | id, continuity_id, from_event_id, to_event_id, kind(before/causes), reveal_seq, source_id, status, canon_status |
 | event_participants | id, continuity_id, event_id, entity_id, role, reveal_seq, source_id, status, canon_status |
-| event_locations (W3-02 제안) | id, continuity_id, event_id, location_id, role, reveal_seq, source_id, status, canon_status |
+| [event_locations](../supabase/migrations/20261217090000_event_locations.sql) | id, continuity_id, event_id, location_id, role (location/origin/destination), reveal_seq, source_id, status, canon_status. 생성 열 entity_kind와 복합 FK로 장소만 허용 |
 | admin_users | user_id (verified Auth ID), role; server-maintained only |
 | reports | id, target_kind, target_id, sanitized_message, status, reason, handled_by, handled_at, created_at. 접수된 사건·관계 제보를 관리한다. |
 | cms_revisions | id, table_name, record_id, before_row, after_row, editor_id, action, reason, created_at. 관리자 전용 변경 이력이다. |

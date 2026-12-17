@@ -41,6 +41,8 @@ flowchart TD
 - 승인된 데이터만 제공. Scope = work_id + continuity_id + up_to_sequence + optional worldline + canon filter. scope 누락·유효하지 않은 정보는 fail-closed.
 - 미래 정보를 전체 조회한 뒤 브라우저에서 숨기지 않는다. 가능한 한 DB 쿼리 단계 필터링 후 DTO에서 재검증한다. 다단계 탐색은 모든 노드/엣지를 검증한다.
 - 회차가 낮아지거나 설정 기준이 바뀌면 UI 캐시, 이전 요청, 로컬 상세 정보도 초기화한다. 개인화 응답은 MVP에서 no-store. 캐시 최적화 시 scope와 콘텐츠 revision을 키에 포함하고 공개 철회 시 무효화한다.
+- 읽은 회차 선택기에는 공개 설정명과 부·기별 번호, 양수 `sequence`만 전달한다. `upTo=0`은 개요이고 실제 0화는 고유한 양수 순서로 구분한다. 링크에 명시된 범위를 우선하고, 일반 재방문에는 브라우저에 저장한 작품별 마지막 설정과 해당 설정의 검증된 진도를 복원한다. `all`은 저장하지 않는다.
+- 범위 변경 시 이전 결과를 즉시 닫고 새 문서로 이동해 진행 중인 탐색을 취소한다. 범위를 좁히거나 설정을 바꿀 때는 현재 방문 기록을 교체하고, 뒤로·앞으로 이동할 때 저장한 범위보다 넓은 과거 화면을 재사용하지 않는다.
 
 ## 작품별 탐색 화면
 
@@ -54,8 +56,8 @@ flowchart TD
 | GET | /api/works?q=&type=&cursor= | 공개 작품 목록/검색 |
 | GET | /api/works/:slug | 안전한 작품 개요 |
 | GET | /api/works/:slug/world | 세계관 노드/사실 |
-| GET | /api/works/:slug/worldlines | 공개 가능한 세계선/전이 |
-| GET | /api/works/:slug/timeline?order=story | 세계관 시간/공개순 사건 |
+| GET | /api/works/:slug/worldlines | 설정 기준·회차 안에서 공개된 세계선과 전이, 연결된 사건과 근거. `line`을 생략하면 전체 지도, 지정하면 해당 세계선에서 출발하거나 도착하는 전이만 표시 |
+| GET | /api/works/:slug/timeline?order=story | 공통 공개 범위에서 발생순(`story`)·공개순(`release`) 정렬. `character`로 방문 기록, `location`으로 장소·층의 사건 필터. 두 필터 중 하나만 지정 |
 | GET | /api/works/:slug/characters | 공개 인물 목록 |
 | GET | /api/works/:slug/characters/:id | 시점별 인물 상세 |
 | GET | /api/works/:slug/relationships?focus=&type= | 제한된 관계 그래프 |
@@ -66,6 +68,8 @@ flowchart TD
 | POST | /api/works/:slug/ask | P1 AI 질의 |
 
 정상 DTO에는 scope 및 실제 공개 정보만 포함한다. 비공개/없는 객체는 동일한 404 형태(존재 여부 누출 방지). 잘못된 입력 400, 권한 401/403, 한도 429. 그래프 최대 50 노드/100 엣지 초기 제한(제품 사용성 검증 후 조정), 조회 페이지네이션 및 정렬 안정성. 관리자 API는 CSRF/Origin 검증, 입력 검증, audit 및 트랜잭션을 고려한다.
+
+세계선 지도는 `resolveWorldScope`로 세계관·타임라인과 같은 공개 범위를 확인한다. 전이 시점에 양 끝 세계선과 사건, 각각의 근거가 공개됐어야 한다. 공통 사건 또는 양 끝 중 하나에 속한 사건만 연결한다. 필터와 표시 한도를 적용한 뒤 남은 방향 그래프에서 출발점까지 돌아갈 수 있는 전이에만 `cyclic`을 표시한다. 한도 초과 여부는 `truncated`로 알린다.
 
 ## 목표 폴더 구조 (필요한 시점에 생성)
 ```text

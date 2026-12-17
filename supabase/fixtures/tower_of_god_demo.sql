@@ -40,6 +40,8 @@ from (values
   ('source-10', 'original', 10, '[테스트] 10회차 근거', 'published'),
   ('source-20', 'original', 20, '[테스트] 20회차 분기 근거', 'published'),
   ('source-30', 'original', 30, '[테스트] 30회차 관계 근거', 'published'),
+  ('transition-source-30', 'original', 30, '[테스트] 30회차 세계선 이동 근거', 'published'),
+  ('transition-source-draft', 'original', 20, '[테스트] 미공개 전이 근거', 'published'),
   ('tower-number-10', 'original', 10, '[테스트] 층 번호 공개 근거', 'published'),
   ('tower-late-30', 'original', 30, '[테스트] 후행 층·장소 근거', 'published'),
   ('encycl-profile-10', 'original', 10, '[테스트] 탐사 기록 근거', 'published'),
@@ -94,6 +96,8 @@ from (values
   ('encycl-profile-a', 'a', 'description', '[테스트] 탐사 기록을 맡은 가상 인물입니다.', 10, 'encycl-profile-10', 'confirmed'),
   ('encycl-alias-a', 'a', 'alias', '[테스트] 길잡이 A', 10, 'encycl-profile-10', 'confirmed'),
   ('alias-30', 'a', 'alias', '[테스트] 30회차 별명', 30, 'source-30', 'confirmed'),
+  -- A later disclosure must not overwrite the friendship known at sequence 10.
+  ('alliance-end-30', 'b', 'description', '[테스트] 인물 A와의 동료 관계 종료', 30, 'source-30', 'confirmed'),
   ('encycl-kind-team', 'encycl-team', 'organization_kind', 'faction', 10, 'encycl-profile-10', 'confirmed'),
   ('encycl-kind-family', 'encycl-family', 'organization_kind', 'family', 30, 'encycl-member-30', 'confirmed'),
   ('encycl-kind-shinsu', 'encycl-shinsu', 'rule_kind', 'shinsu', 10, 'encycl-profile-10', 'confirmed'),
@@ -148,14 +152,54 @@ from (values
 ) as occurrences(event, line, title, story_order, episode, source)
 on conflict (id) do nothing;
 
--- Build a formerly published record and withdraw its evidence to test read-time filtering.
+-- Both events are common to the two lines. The first transition is revealed after its event.
+insert into public.worldline_transitions (id, continuity_id, from_line_id, to_line_id, event_id,
+  transition_type, reveal_seq, source_id, status, canon_status)
+select pg_temp.w104_id(edge), pg_temp.w104_id('original'), pg_temp.w104_id(origin), pg_temp.w104_id(target),
+  pg_temp.w104_id(event), kind, episode, pg_temp.w104_id(source), status::public.content_status, 'confirmed'
+from (values
+  ('transition-branch', 'main', 'branch', 'event-10', 'branch', 20, 'source-20', 'published'),
+  ('transition-travel', 'branch', 'main', 'event-30', 'travel', 30, 'transition-source-30', 'published'),
+  ('transition-draft', 'branch', 'main', 'event-10', 'reset', 20, 'transition-source-draft', 'draft')
+) as transitions(edge, origin, target, event, kind, episode, source, status)
+on conflict (id) do nothing;
+
+-- Participation in the 10th episode's event is only confirmed in episode 30.
+insert into public.event_participants (id, continuity_id, event_id, entity_id, role, reveal_seq, source_id, status, canon_status)
+select pg_temp.w104_id(event || '-participant'), pg_temp.w104_id('original'), pg_temp.w104_id(event),
+  pg_temp.w104_id(person), '탐사자', episode, pg_temp.w104_id(source), 'published', 'confirmed'
+from (values
+  ('event-10', 'a', 30, 'source-30'),
+  ('event-30', 'a', 30, 'source-30'),
+  ('event-branch', 'b', 20, 'source-20')
+) as participants(event, person, episode, source)
+on conflict (id) do nothing;
+
+insert into public.event_locations (id, continuity_id, event_id, location_id, role, reveal_seq, source_id, status, canon_status)
+select pg_temp.w104_id(event || '-location'), pg_temp.w104_id('original'), pg_temp.w104_id(event),
+  pg_temp.w104_id(place), 'location', episode, pg_temp.w104_id(source), 'published', 'confirmed'
+from (values
+  ('event-10', 'entry', 10, 'source-10'),
+  ('event-30', 'tower-archive', 30, 'tower-late-30'),
+  ('event-branch', 'tower-early', 20, 'source-20')
+) as locations(event, place, episode, source)
+on conflict (id) do nothing;
+
+-- Withdraw shared evidence after publication, including on fixtures seeded before W3-03.
 do $$
 begin
-  if not exists (select from public.entities where id = pg_temp.w104_id('withdrawn-entity')) then
+  if not exists (select from public.entities where id = pg_temp.w104_id('withdrawn-entity'))
+    or not exists (select from public.worldline_transitions where id = pg_temp.w104_id('transition-withdrawn')) then
     update public.sources set status = 'published' where id = pg_temp.w104_id('source-archived');
     insert into public.entities (id, continuity_id, kind, safe_name, reveal_seq, source_id, status, canon_status)
     values (pg_temp.w104_id('withdrawn-entity'), pg_temp.w104_id('original'), 'character',
-      '[테스트] 근거 철회 인물', 10, pg_temp.w104_id('source-archived'), 'published', 'confirmed');
+      '[테스트] 근거 철회 인물', 10, pg_temp.w104_id('source-archived'), 'published', 'confirmed')
+    on conflict (id) do nothing;
+    insert into public.worldline_transitions (id, continuity_id, from_line_id, to_line_id, event_id,
+      transition_type, reveal_seq, source_id, status, canon_status)
+    values (pg_temp.w104_id('transition-withdrawn'), pg_temp.w104_id('original'), pg_temp.w104_id('branch'),
+      pg_temp.w104_id('main'), pg_temp.w104_id('event-10'), 'merge', 20, pg_temp.w104_id('source-archived'), 'published', 'confirmed')
+    on conflict (id) do nothing;
     update public.sources set status = 'archived' where id = pg_temp.w104_id('source-archived');
   end if;
 end;

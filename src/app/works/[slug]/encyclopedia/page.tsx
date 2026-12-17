@@ -7,6 +7,7 @@ import {
 } from "@/lib/encyclopedia";
 import { parseWorldQuery } from "@/lib/world-contract";
 import { getWorld } from "@/server/world";
+import { ReadingPanel, overviewHref } from "../reading-panel";
 
 const title = "인물·조직·설정 백과";
 export const metadata: Metadata = { title, robots: { index: false, follow: false } };
@@ -50,12 +51,15 @@ function EvidenceLine({ evidence }: { evidence: EncyclopediaEvidence }) {
   );
 }
 
-function EntryDetail({ entry, href }: { entry: EncyclopediaEntry; href: EntryLink }) {
+function EntryDetail({ entry, href, visits }: { entry: EncyclopediaEntry; href: EntryLink; visits: string }) {
   return (
     <section id="entry-detail" aria-labelledby="entry-title" tabIndex={-1} className="min-w-0 scroll-mt-4 rounded-2xl border border-rule bg-surface p-5 sm:p-8">
       <header>
         <h2 id="entry-title" className="mb-3 text-2xl leading-tight font-bold tracking-tight [overflow-wrap:anywhere] sm:text-3xl">{entry.name}</h2>
         <EvidenceLine evidence={entry.evidence} />
+        {entry.kind === "character" && (
+          <Link href={visits} prefetch={false} className="inline-flex min-h-11 items-center font-semibold text-accent underline">인물별 방문 기록</Link>
+        )}
       </header>
 
       {entry.classification && (
@@ -132,16 +136,11 @@ export default async function EncyclopediaPage({ params, searchParams }: Encyclo
   if (requestedEntry !== null && !selected) notFound();
 
   const path = `/works/${work.slug}/encyclopedia`;
-  const retainContinuity = scope.continuity !== "original" || search.has("continuity");
-  const continuityLabel = scope.continuity === "original" ? "원작" : scope.continuity === "anime" ? "애니메이션" : scope.continuity;
   const lineLabel = query.line && worldlines.find((line) => line.slug === query.line)?.safe_label;
-  const scopeLabel = scope.upTo === "all" ? "전체 공개" : `${scope.upTo}회차`;
   const listTitle = `${categoryLabels[category]} 목록`;
 
   function href(nextCategory: EncyclopediaCategory, id?: string) {
-    const next = new URLSearchParams();
-    if (retainContinuity) next.set("continuity", scope.continuity);
-    if (scope.upTo !== 0 || search.has("upTo")) next.set("upTo", String(scope.upTo));
+    const next = new URLSearchParams({ continuity: scope.continuity, upTo: String(scope.upTo) });
     if (query?.line) next.set("line", query.line);
     if (nextCategory !== "characters") next.set("category", nextCategory);
     if (id) next.set("entry", id);
@@ -154,62 +153,49 @@ export default async function EncyclopediaPage({ params, searchParams }: Encyclo
       <nav aria-label="현재 위치" className="mb-5 flex flex-wrap items-center gap-2 text-sm text-muted">
         <Link href="/works" className="inline-flex min-h-11 items-center text-accent hover:underline">작품 목록</Link>
         <span aria-hidden="true">/</span>
-        <Link href={`/works/${work.slug}`} className="inline-flex min-h-11 items-center text-accent [overflow-wrap:anywhere] hover:underline">{work.title}</Link>
+        <a href={overviewHref(query)} className="inline-flex min-h-11 items-center text-accent [overflow-wrap:anywhere] hover:underline">{work.title}</a>
       </nav>
 
-      <header className="mb-5 grid min-w-0 items-end gap-5 border-b border-rule pb-6 md:grid-cols-[minmax(0,1fr)_auto]">
-        <div>
-          <h1 className="text-[clamp(2rem,1.35rem+2.6vw,3.75rem)] leading-tight font-bold tracking-tight [overflow-wrap:anywhere]">{title}</h1>
-          <dl className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
-            <div className="flex flex-wrap gap-2"><dt className="text-muted">설정 기준</dt><dd className="font-semibold [overflow-wrap:anywhere]">{continuityLabel}</dd></div>
-            <div className="flex flex-wrap gap-2"><dt className="text-muted">공개 범위</dt><dd className="font-semibold text-accent">{scopeLabel}</dd></div>
-            {lineLabel && <div className="flex flex-wrap gap-2"><dt className="text-muted">세계선</dt><dd className="font-semibold [overflow-wrap:anywhere]">{lineLabel}</dd></div>}
-          </dl>
+      <h1 className="text-[clamp(2rem,1.35rem+2.6vw,3.75rem)] leading-tight font-bold tracking-tight [overflow-wrap:anywhere]">{title}</h1>
+      <ReadingPanel query={query} section="encyclopedia" keep={category === "characters" ? {} : { category }}>
+        {lineLabel && <p className="mb-4 text-sm font-semibold text-accent [overflow-wrap:anywhere]">세계선 · {lineLabel}</p>}
+        <nav aria-label="백과 분류" className="mb-5 flex flex-wrap gap-x-5 gap-y-1 border-b border-rule">
+          {encyclopediaCategories.map((option) => (
+            <Link key={option} href={href(option, option === category ? selected?.id : undefined)} prefetch={false} aria-current={option === category ? "page" : undefined} className="inline-flex min-h-11 items-center border-b-2 border-transparent px-1 font-semibold text-muted hover:text-accent aria-[current=page]:border-accent aria-[current=page]:text-accent">
+              {categoryLabels[option]}
+            </Link>
+          ))}
+        </nav>
+
+        <div className={selected ? "grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : "max-w-3xl"}>
+          <section aria-labelledby="entry-list-title" className="min-w-0 rounded-2xl border border-rule bg-surface p-4 sm:p-6">
+            <h2 id="entry-list-title" className="mb-3 text-xl font-bold tracking-tight">{listTitle}</h2>
+            {entries.length === 0 && <p className="text-muted">현재 공개 범위에서 볼 수 있는 항목이 없습니다.</p>}
+            {groupKinds[category].map((kind) => {
+              const group = entries.filter((entry) => entry.kind === kind);
+              if (!group.length) return null;
+
+              return (
+                <div key={kind} className="not-first:mt-4">
+                  {category !== "characters" && <h3 className="text-sm font-semibold text-muted">{kindLabels[kind]}</h3>}
+                  <ul role="list" className="divide-y divide-rule">
+                    {group.map((entry) => (
+                      <li key={entry.id}>
+                        <Link href={href(entry.category, entry.id)} prefetch={false} aria-current={entry.id === selected?.id ? "location" : undefined} className="flex min-h-11 items-center border-s-2 border-transparent px-2 py-2 font-semibold text-accent [overflow-wrap:anywhere] hover:bg-canvas aria-[current=location]:border-accent aria-[current=location]:bg-canvas">
+                          {entry.name}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })}
+          </section>
+
+          {selected && <EntryDetail entry={selected} href={href}
+            visits={`/works/${work.slug}/timeline?${new URLSearchParams({ continuity: scope.continuity, upTo: String(scope.upTo), ...(query.line && { line: query.line }), character: selected.id })}`} />}
         </div>
-        <form action={path} method="get" className="grid max-w-xs grid-cols-[minmax(0,1fr)_auto] items-end gap-x-2 gap-y-1">
-          {retainContinuity && <input type="hidden" name="continuity" value={scope.continuity} />}
-          {category !== "characters" && <input type="hidden" name="category" value={category} />}
-          <label htmlFor="reading-scope" className="col-span-2 text-sm font-semibold">읽은 회차</label>
-          <input id="reading-scope" name="upTo" type="number" inputMode="numeric" min={0} max={2147483647} step={1} required defaultValue={scope.upTo === "all" ? undefined : scope.upTo} className="min-h-11 min-w-0 rounded-lg border border-rule bg-surface px-3" />
-          <button type="submit" className="min-h-11 rounded-lg bg-accent px-4 font-semibold text-white hover:bg-[#44337b]">적용</button>
-        </form>
-      </header>
-
-      <nav aria-label="백과 분류" className="mb-5 flex flex-wrap gap-x-5 gap-y-1 border-b border-rule">
-        {encyclopediaCategories.map((option) => (
-          <Link key={option} href={href(option, option === category ? selected?.id : undefined)} prefetch={false} aria-current={option === category ? "page" : undefined} className="inline-flex min-h-11 items-center border-b-2 border-transparent px-1 font-semibold text-muted hover:text-accent aria-[current=page]:border-accent aria-[current=page]:text-accent">
-            {categoryLabels[option]}
-          </Link>
-        ))}
-      </nav>
-
-      <div className={selected ? "grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : "max-w-3xl"}>
-        <section aria-labelledby="entry-list-title" className="min-w-0 rounded-2xl border border-rule bg-surface p-4 sm:p-6">
-          <h2 id="entry-list-title" className="mb-3 text-xl font-bold tracking-tight">{listTitle}</h2>
-          {entries.length === 0 && <p className="text-muted">현재 공개 범위에서 볼 수 있는 항목이 없습니다.</p>}
-          {groupKinds[category].map((kind) => {
-            const group = entries.filter((entry) => entry.kind === kind);
-            if (!group.length) return null;
-
-            return (
-              <div key={kind} className="not-first:mt-4">
-                {category !== "characters" && <h3 className="text-sm font-semibold text-muted">{kindLabels[kind]}</h3>}
-                <ul role="list" className="divide-y divide-rule">
-                  {group.map((entry) => (
-                    <li key={entry.id}>
-                      <Link href={href(entry.category, entry.id)} prefetch={false} aria-current={entry.id === selected?.id ? "location" : undefined} className="flex min-h-11 items-center border-s-2 border-transparent px-2 py-2 font-semibold text-accent [overflow-wrap:anywhere] hover:bg-canvas aria-[current=location]:border-accent aria-[current=location]:bg-canvas">
-                        {entry.name}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            );
-          })}
-        </section>
-
-        {selected && <EntryDetail entry={selected} href={href} />}
-      </div>
+      </ReadingPanel>
     </main>
   );
 }

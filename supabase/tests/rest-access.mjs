@@ -15,6 +15,7 @@ const tables = [
   "worldline_transitions",
   "event_links",
   "event_participants",
+  "event_locations",
   "reports",
   "cms_revisions",
 ];

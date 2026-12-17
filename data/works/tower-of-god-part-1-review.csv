@@ -1,8 +1,8 @@
 official_en_episode,naver_episode_label,naver_episode_url,release_mapping,content_review
 0,예고편,https://comic.naver.com/webtoon/detail?titleId=183559&no=1,naver_only,no_event_selected
 1,1화,https://comic.naver.com/webtoon/detail?titleId=183559&no=2,naver_only,selected_facts
-2,2화,https://comic.naver.com/webtoon/detail?titleId=183559&no=3,naver_only,opening_only
-3,,,pending,pending
+2,2화,https://comic.naver.com/webtoon/detail?titleId=183559&no=3,naver_only,selected_facts
+3,3화,https://comic.naver.com/webtoon/detail?titleId=183559&no=4&week=all,naver_only,pending
 4,,,pending,pending
 5,,,pending,pending
 6,,,pending,pending

@@ -59,10 +59,15 @@ export const relationshipView = evidence.extend({
 });
 export const eventView = evidence.extend({
   title: z.string(), summary: z.string().nullable(), story_order: z.int().nullable(),
+  story_time_label: z.string().nullish(),
   time_precision: z.enum(["exact", "estimated", "relative", "unknown"]), worldline_id: worldlineId,
 });
 export const eventParticipantView = evidence.extend({ event_id: z.guid(), entity_id: z.guid() });
 export type EventParticipant = z.output<typeof eventParticipantView>;
+export const eventLocationView = evidence.extend({
+  event_id: z.guid(), location_id: z.guid(), role: z.enum(["location", "origin", "destination"]),
+});
+export type EventLocation = z.output<typeof eventLocationView>;
 
 export const worldResponse = z.object({
   work: workView,

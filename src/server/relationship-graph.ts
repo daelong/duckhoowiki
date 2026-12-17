@@ -3,9 +3,13 @@ import "server-only";
 import { buildRelationshipGraph, type GraphQuery } from "@/lib/relationship-graph";
 import { getWorld } from "./world";
 
-export async function getRelationshipGraph(query: GraphQuery) {
+export function supportsRelationshipGraph(work: string, continuity: string) {
   // The Korean original has a separate, partial recap fixture. This graph uses the demo editions.
-  if (query.world.work === "tower-of-god" && query.world.continuity === "original-kr") {
+  return !(work === "tower-of-god" && continuity === "original-kr");
+}
+
+export async function getRelationshipGraph(query: GraphQuery) {
+  if (!supportsRelationshipGraph(query.world.work, query.world.continuity)) {
     return { kind: "missing" } as const;
   }
   const result = await getWorld(query.world, { includeEventParticipants: true });

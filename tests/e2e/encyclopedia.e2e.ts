@@ -14,7 +14,7 @@ test("320px에서 공개된 인물과 소속을 출처와 함께 양방향으로
   await expect(page.getByRole("heading", { name: "인물·조직·설정 백과", level: 1 })).toBeVisible();
   await expect(page.getByText("현재 공개 범위에서 볼 수 있는 항목이 없습니다.")).toBeVisible();
 
-  await page.getByRole("spinbutton", { name: "읽은 회차" }).fill("10");
+  await page.getByRole("combobox", { name: "읽은 회차" }).selectOption("10");
   await page.getByRole("button", { name: "적용" }).click();
   const list = page.getByRole("region", { name: "등장인물 목록" });
   await list.getByRole("link", { name: explorer }).press("Enter");
@@ -51,9 +51,9 @@ test("30회차 분류와 상세가 공개되고 회차를 낮추면 이전 상�
   await expect(settings.getByRole("heading", { name: "신수", exact: true })).toBeVisible();
   await expect(settings.getByRole("heading", { name: "능력", exact: true })).toHaveCount(0);
 
-  const progress = page.getByRole("spinbutton", { name: "읽은 회차" });
+  const progress = page.getByRole("combobox", { name: "읽은 회차" });
   const apply = page.getByRole("button", { name: "적용" });
-  await progress.fill("30");
+  await progress.selectOption("30");
   await apply.click();
   for (const category of ["신수", "능력", "포지션"]) {
     await expect(settings.getByRole("heading", { name: category, exact: true })).toBeVisible();
@@ -72,7 +72,7 @@ test("30회차 분류와 상세가 공개되고 회차를 낮추면 이전 상�
   await profile.getByRole("link", { name: "[테스트] 흐름 감지" }).click();
   await expect(profile.getByRole("heading", { name: "사용 인물" })).toBeVisible();
 
-  await progress.fill("10");
+  await progress.selectOption("10");
   await apply.click();
   await expect(profile).toHaveCount(0);
   await expect(settings.getByRole("link")).toHaveText(["[테스트] 신수 기초 규칙"]);

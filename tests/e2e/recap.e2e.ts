@@ -9,9 +9,9 @@ test("복귀 요약은 읽은 회차의 사건과 관계만 출처와 함께 표
   await expect(page.getByRole("heading", { name: "복귀 요약", level: 1 })).toBeVisible();
   await expect(page.getByText("이 회차까지 등록된 사건이 없습니다.")).toBeVisible();
 
-  const progress = page.getByRole("spinbutton", { name: "읽은 회차" });
+  const progress = page.getByRole("combobox", { name: "읽은 회차" });
   const apply = page.getByRole("button", { name: "요약 보기" });
-  await progress.fill("10");
+  await progress.selectOption("10");
   await apply.click();
   await expect(page.getByText("[테스트] 10회차 사건", { exact: true })).toBeVisible();
   await expect(page.getByText(/인물 A.*동료.*인물 B/)).toBeVisible();
@@ -20,13 +20,13 @@ test("복귀 요약은 읽은 회차의 사건과 관계만 출처와 함께 표
   expect(before.status()).toBe(200);
   expect(await before.text()).not.toMatch(future);
 
-  await progress.fill("30");
+  await progress.selectOption("30");
   await apply.click();
   await expect(page.getByText("[테스트] 30회차에 밝혀지는 과거 사건", { exact: true })).toBeVisible();
   await expect(page.getByText(/인물 A.*형제자매.*인물 B/)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 
-  await progress.fill("10");
+  await progress.selectOption("10");
   await apply.click();
   await expect(page).toHaveURL(/upTo=10/);
   await expect(page.locator("main")).not.toContainText(future);
@@ -35,7 +35,7 @@ test("복귀 요약은 읽은 회차의 사건과 관계만 출처와 함께 표
 test.describe("신의 탑 한국어 원작 1부 로컬 검수본", () => {
   test.skip(process.env.DUCKHOO_TEST_RECAP !== "1", "별도 로컬 검수 시드가 필요합니다.");
   const first = /라헬|헤돈|SEEKS|TESTS|네이버웹툰 1화|183559&(?:amp;)?no=2/;
-  const second = /에반|유리|ACCOMPANIES|네이버웹툰 2화|183559&(?:amp;)?no=3/;
+  const second = /에반|유리|포켓|ACCOMPANIES|네이버웹툰 2화|183559&(?:amp;)?no=3/;
   const scope = "continuity=original-kr";
 
   test("읽기 전과 예고편에는 인물이나 사건이 없고 1화 응답에 2화 근거가 없다", async ({ request }) => {
@@ -48,10 +48,17 @@ test.describe("신의 탑 한국어 원작 1부 로컬 검수본", () => {
       expect(api.headers()["cache-control"]).toContain("no-store");
       const data = await api.json();
       expect(data.scope.continuity).toBe("original-kr");
-      expect(data.events).toHaveLength([0, 0, 2, 3][upTo]);
+      expect(data.events).toHaveLength([0, 0, 2, 4][upTo]);
       expect(data.relationships).toHaveLength([0, 0, 2, 3][upTo]);
       expect(data.entities).toHaveLength([0, 0, 3, 5][upTo]);
-      expect(data.sources).toHaveLength([0, 0, 1, 2][upTo]);
+      expect(data.sources).toHaveLength([0, 0, 1, 3][upTo]);
+      if (upTo === 3) {
+        const source = data.sources.find((row: { locator: string }) => row.locator === "1부 2화 중반");
+        expect(source).toBeDefined();
+        expect(data.events).toContainEqual(expect.objectContaining({
+          title: "에반이 밤에게 건넨 포켓", reveal_seq: 3, source_id: source.id,
+        }));
+      }
       for (const row of [...data.events, ...data.relationships, ...data.entities]) {
         expect(row.reveal_seq).toBeLessThanOrEqual(upTo);
         expect(data.sources).toContainEqual(expect.objectContaining({
@@ -67,7 +74,13 @@ test.describe("신의 탑 한국어 원작 1부 로컬 검수본", () => {
         expect(body).not.toMatch(/\[테스트\]|review_note|로컬 시범 검수/);
       }
     }
-    for (const invalid of ["upTo=4", "upTo=all", "upTo=1&upTo=3", "line=branch&upTo=2"]) {
+    const all = await request.get(`${workPath}/recap?${scope}&upTo=all`);
+    expect(all.status()).toBe(200);
+    const full = await all.text();
+    expect(full).toContain("라헬을 따라 탑에 들어간 밤");
+    expect(full).toContain("에반이 밤에게 건넨 포켓");
+    expect(full).not.toMatch(/\[테스트\]|review_note|로컬 시범 검수/);
+    for (const invalid of ["upTo=4", "upTo=1&upTo=3", "line=branch&upTo=2"]) {
       const response = await request.get(`${workPath}/recap?${scope}&${invalid}`);
       expect(response.status()).toBe(404);
       expect(await response.text()).not.toMatch(second);
@@ -78,7 +91,7 @@ test.describe("신의 탑 한국어 원작 1부 로컬 검수본", () => {
   test("320px에서 작품 상세 → 1화 → 2화 → 1화 → 예고편으로 돌아간다", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 720 });
     await page.goto(workPath);
-    await page.getByRole("link", { name: "복귀 요약", exact: true }).click();
+    await page.getByRole("link", { name: "한국어 원작 1부 검수본", exact: true }).click();
     const progress = page.getByRole("combobox", { name: "읽은 회차" });
     const main = page.locator("main");
     await expect(progress).toHaveValue("0");
@@ -95,6 +108,9 @@ test.describe("신의 탑 한국어 원작 1부 로컬 검수본", () => {
     await expect(main).not.toContainText(second);
     await read("1부 2화", 3);
     await expect(main).toContainText("최하층으로 향하는 유리");
+    await expect(main).toContainText("A급 포켓");
+    await expect(page.getByRole("link", { name: "네이버웹툰 2화 중반", exact: true })).toHaveAttribute("href",
+      "https://comic.naver.com/webtoon/detail?titleId=183559&no=3");
     await expect(main).toContainText(/에반.*동행.*유리/);
     await expect(page.getByRole("link", { name: "네이버웹툰 2화" }).first()).toHaveAttribute("href",
       "https://comic.naver.com/webtoon/detail?titleId=183559&no=3");

@@ -22,7 +22,7 @@
 | 분류 | 공개 기능 | 공통 모델 활용 |
 |---|---|---|
 | 탑·층·장소 | Tower Explorer에서 확인된 층·장소·출처 탐색 | `entities`의 세계·장소, `entity_facts`의 장소 분류와 층 번호, `relationships`의 `CONTAINS`·`LOCATED_IN` |
-| 역사·주요 사건 | 세계관 발생순과 독자 공개순 전환, 관련 인물·장소 열람 | `events`, `event_links`, `event_participants`, 아래의 `event_locations` 제안 |
+| 역사·주요 사건 | 세계관 발생순과 독자 공개순 전환, 관련 인물·장소 열람 | `events`, `event_links`, `event_participants`, `event_locations` |
 | 등장인물 | 인물 백과, 시점별 별칭·소속·능력·포지션, 선택 인물 중심 관계도 | 인물 개체, 개체 사실, 관계 |
 | 세력·가문 | 조직·가문별 상세와 관계도, 구성원·동맹·대립 탐색 | 조직 개체와 하위 분류 사실, `MEMBER_OF` 등 근거가 있는 관계 |
 | 신수·능력·포지션 | 용어·규칙과 능력 설명, 인물 및 관련 사건으로 이동 | `rule`·`ability` 개체, 개체 사실, `USES_ABILITY` 등 검증된 관계. 인물의 포지션은 개별 사실로 등록 |
@@ -47,7 +47,7 @@
 
 - **W1-03 · 회차.** `chapters`에 선택값 `part_key`와 `part_episode_no`를 추가한다. `label`은 공식 표시명, `sequence`는 해당 설정 기준 전체의 공개 순서다. `(continuity_id, sequence)`는 유일하다. 부와 부별 숫자가 모두 확인된 기본 회차는 `(continuity_id, part_key, part_episode_no)`로 중복을 검증한다. 공식 번호가 없는 특별편은 `label`과 고유한 `sequence`만으로 식별할 수 있다. 같은 표기 번호의 변형이 있으면 공식 출처 식별자와 표시명으로 구별하고 `part_episode_no`가 모호한 행은 검수에서 보류한다. 공식 `0화`가 있으면 부별 번호가 0일 수 있지만 실제 회차의 `sequence`는 양수다. `upTo`에는 `sequence`를 전달하며, 내부 소개용 0과 `all`의 동작은 공통 정책을 적용한다.
 - **W2-01 · 층.** 층은 `location` 개체로 저장한다. `location_kind = floor`와 `floor_number`를 별개의 개체 사실로 검수해, 층이라는 사실과 번호가 알려지는 시점이 다를 수 있게 한다. 확인된 기본 구조는 `CONTAINS`·`LOCATED_IN`으로 표현한다. 층 번호로 빈 층을 생성하거나 세계선을 생성하지 않는다.
-- **W3-02 · 사건과 장소.** 여러 작품이 함께 사용할 수 있는 `event_locations` 연결을 제안한다. `continuity_id`, `event_id`, `location_id`, `role`과 공통 공개·근거 필드를 가진다. 역할은 사건 장소·출발·도착 등 근거가 확인되는 경우에 구분한다. 사건과 장소의 설정 기준 일치는 복합 FK로 검증한다. 사건 자체가 먼저 공개됐더라도 장소 연결은 별도 공개 회차를 적용한다. 장소의 정체나 층 연결이 아직 공개되지 않았으면 사건만 표시한다. [공통 데이터 모델](../DATA_MODEL.md)
+- **W3-02 · 사건과 장소.** `event_locations`에 `continuity_id`, `event_id`, `location_id`, `role`과 공개·근거 필드를 둔다. 역할은 사건 장소·출발·도착으로 구분한다. 사건과 장소의 설정 기준 일치는 복합 FK로 검증한다. 사건 자체가 먼저 공개됐더라도 장소 연결은 별도 공개 회차를 적용한다. 장소가 아직 공개되지 않았으면 사건만 표시하고, 층 연결이 불명확하면 장소에서 층을 추정하지 않는다. [공통 데이터 모델](../DATA_MODEL.md)
 
 ## 1부 콘텐츠 구축과 검수
 
